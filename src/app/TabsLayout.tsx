@@ -5,12 +5,6 @@ import { BlurTargetView } from 'expo-blur';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { GlassTabBar } from '@/shared/ui/GlassTabBar';
 import { TabBarButton } from '@/shared/ui/TabBarButton';
-import jogos from '../../assets/tabs/tab-jogos.png';
-import jogosFill from '../../assets/tabs/tab-jogos-fill.png';
-import classificacao from '../../assets/tabs/tab-classificacao.png';
-import classificacaoFill from '../../assets/tabs/tab-classificacao-fill.png';
-import configuracoes from '../../assets/tabs/tab-configuracoes.png';
-import configuracoesFill from '../../assets/tabs/tab-configuracoes-fill.png';
 
 /**
  * The tabs, drawn by the app so iOS and Android look the same: a floating
@@ -29,26 +23,19 @@ export function TabsLayout() {
       <TabList asChild>
         <GlassTabBar blurTarget={screens}>
           <TabTrigger name="index" href="/" asChild>
-            <TabBarButton
-              label="Jogos"
-              icon={jogos}
-              selectedIcon={jogosFill}
-              testID="tab-jogos"
-            />
+            <TabBarButton label="Jogos" icon="jogos" testID="tab-jogos" />
           </TabTrigger>
           <TabTrigger name="classificacao" href="/classificacao" asChild>
             <TabBarButton
               label="Classificação"
-              icon={classificacao}
-              selectedIcon={classificacaoFill}
+              icon="classificacao"
               testID="tab-classificacao"
             />
           </TabTrigger>
           <TabTrigger name="configuracoes" href="/configuracoes" asChild>
             <TabBarButton
               label="Configurações"
-              icon={configuracoes}
-              selectedIcon={configuracoesFill}
+              icon="configuracoes"
               testID="tab-configuracoes"
             />
           </TabTrigger>

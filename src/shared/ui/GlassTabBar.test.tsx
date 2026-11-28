@@ -10,7 +10,8 @@ import {
   useTabBarSpace,
 } from './GlassTabBar';
 import { GlassSurface, glassMaterial } from './GlassSurface';
-import { TabBarButton } from './TabBarButton';
+import { lensColor, TabBarButton } from './TabBarButton';
+import { TabIcon } from './TabIcon';
 
 jest.mock('expo-glass-effect', () => {
   const { View: MockView } = jest.requireActual('react-native');
@@ -35,18 +36,10 @@ const nameOpacity = (name: string) =>
       .props.style,
   ).opacity;
 const flat = (style: unknown) => StyleSheet.flatten(style as never) ?? {};
-const icon = { uri: 'icon.png' };
-const selectedIcon = { uri: 'icon-fill.png' };
 
 describe('TabBarButton', () => {
   it('shows only the icon on an inactive tab, named for screen readers', () => {
-    render(
-      <TabBarButton
-        label="Classificação"
-        icon={icon}
-        selectedIcon={selectedIcon}
-      />,
-    );
+    render(<TabBarButton label="Classificação" icon="jogos" />);
     expect(
       screen.getByRole('tab', { name: 'Classificação', selected: false }),
     ).toBeTruthy();
@@ -55,44 +48,33 @@ describe('TabBarButton', () => {
   });
 
   it('shows the name and the filled icon in primary on the active tab', () => {
-    render(
-      <TabBarButton
-        label="Jogos"
-        icon={icon}
-        selectedIcon={selectedIcon}
-        isFocused
-      />,
-    );
+    render(<TabBarButton label="Jogos" icon="jogos" isFocused />);
     expect(
       screen.getByRole('tab', { name: 'Jogos', selected: true }),
     ).toBeTruthy();
     expect(nameOpacity('Jogos')).toBe(1);
-    const glyph = screen.UNSAFE_getByProps({ source: selectedIcon });
-    expect(flat(glyph.props.style).tintColor).toBe(lightTheme.primary);
+    expect(screen.UNSAFE_getByType(TabIcon).props).toMatchObject({
+      name: 'jogos',
+      active: true,
+      activeColor: lightTheme.primary,
+      // Light primarySoft is opaque: the play is drawn in it as is.
+      hole: lightTheme.primarySoft,
+    });
   });
 
   it('tints the outline icon with the control color when inactive', () => {
-    render(
-      <TabBarButton label="Jogos" icon={icon} selectedIcon={selectedIcon} />,
-    );
-    const glyph = screen.UNSAFE_getByProps({ source: icon });
-    expect(flat(glyph.props.style).tintColor).toBe(lightTheme.controlText);
+    render(<TabBarButton label="Jogos" icon="jogos" />);
+    expect(screen.UNSAFE_getByType(TabIcon).props).toMatchObject({
+      active: false,
+      inactiveColor: lightTheme.controlText,
+    });
   });
 
   it('lets inactive tabs share the width while the active one fits its name', () => {
     render(
       <>
-        <TabBarButton
-          label="Jogos"
-          icon={icon}
-          selectedIcon={selectedIcon}
-          isFocused
-        />
-        <TabBarButton
-          label="Classificação"
-          icon={icon}
-          selectedIcon={selectedIcon}
-        />
+        <TabBarButton label="Jogos" icon="jogos" isFocused />
+        <TabBarButton label="Classificação" icon="jogos" />
       </>,
     );
     const slot = (name: string) =>
@@ -110,8 +92,7 @@ describe('TabBarButton', () => {
     render(
       <TabBarButton
         label="Jogos"
-        icon={icon}
-        selectedIcon={selectedIcon}
+        icon="jogos"
         onPress={onPress}
         onLongPress={onLongPress}
       />,
@@ -132,7 +113,7 @@ describe('GlassTabBar', () => {
   it('sits over the screens as a wide tab list', () => {
     render(
       <GlassTabBar>
-        <TabBarButton label="Jogos" icon={icon} selectedIcon={selectedIcon} />
+        <TabBarButton label="Jogos" icon="jogos" />
       </GlassTabBar>,
     );
     expect(
@@ -195,6 +176,15 @@ describe('GlassSurface', () => {
     expect(fills).toContain(lightTheme.glass);
   });
 
+  it('asks Android for no blur when there is nothing to blur', () => {
+    onAndroid(33);
+    render(<GlassSurface />);
+    expect(screen.getByTestId('blur-view').props).toMatchObject({
+      blurMethod: 'none',
+    });
+    expect(screen.getByTestId('blur-view').props.blurTarget).toBeUndefined();
+  });
+
   it('falls back to the plain surface below Android 12', () => {
     onAndroid(30);
     expect(glassMaterial()).toBe('solid');
@@ -205,5 +195,13 @@ describe('GlassSurface', () => {
         backgroundColor: lightTheme.surface,
       },
     );
+  });
+});
+
+describe('lensColor', () => {
+  it('keeps an opaque lens and lays a translucent one over the surface', () => {
+    expect(lensColor('#dcfce7', '#ffffff')).toBe('#dcfce7');
+    // Dark theme: green at 14% over #141d2e.
+    expect(lensColor('rgba(34, 197, 94, 0.14)', '#141d2e')).toBe('#163535');
   });
 });
