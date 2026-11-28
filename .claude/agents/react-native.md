@@ -111,7 +111,7 @@ You build and fix the Onde Passa app code: `app/` (routes) and `src/`. Follow CL
 - Tests: `agenda.test.ts`, `AgendaList.test.tsx`, `ViewToggle.test.tsx`, `useHomeView.test.ts`, `screens.test.tsx` ("lists the day by time in Agenda").
 - The dev client's floating tools button sits over the toggle on both platforms; drag it away when checking (store builds have none).
 
-## Tab switch animation (same on iOS and Android)
+## Tab switch animation (same on iOS and Android, PR #59)
 
 - Problem: on Android the switch jumped. `LayoutAnimation.configureNext` (used on press) does nothing on Android with the new architecture, the armed animation was also spent by the pressed-style commit, the switch came ~200 ms later (screen mount), and Android faded the new icon in for 300 ms after the name. iOS animated; the user preferred the new Android version, so both use it now.
 - `TabBarButton` (`src/shared/ui/TabBarButton.tsx`): one `Animated.Value` per tab (0 → 1 = active), 300 ms `Easing.inOut(Easing.ease)`, JS driver (layout values): the slot's `flexGrow` (1 → 0), `paddingHorizontal` (0 → 18), the name's clip width (0 → measured width + gap) and opacity, and the `primarySoft` lens opacity. The name is always mounted (hidden from screen readers; the tab's label says it) and measured once by an invisible copy (`onLayout`). Images use `fadeDuration={0}`.
