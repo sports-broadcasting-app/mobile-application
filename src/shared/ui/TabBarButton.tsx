@@ -2,16 +2,16 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Pressable,
   StyleSheet,
   View,
   type GestureResponderEvent,
-  type ImageSourcePropType,
 } from 'react-native';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { radius, spacing } from '@/shared/theme/designTokens';
 import { AppText } from './AppText';
+import { TabIcon } from './TabIcon';
+import type { TabIconName } from './tabIconPaths';
 
 /**
  * One tab of the glass bar: the icon alone, or icon and name on the active
@@ -32,12 +32,28 @@ const ACTIVE_PADDING = spacing.lg + 2;
 /** Clears a pending tab whose navigation never came (pressed and blocked). */
 const PENDING_TIMEOUT = 1500;
 
+/**
+ * The lens as an opaque color: the play is drawn over the glyph in it, so a
+ * translucent `primarySoft` (dark theme) is first laid over `surface`.
+ */
+export function lensColor(soft: string, base: string): string {
+  const rgba = /rgba?\(([^)]+)\)/.exec(soft);
+  const hex = /^#([0-9a-f]{6})$/i.exec(base);
+  if (!rgba?.[1] || !hex?.[1]) return soft;
+  const [r = 0, g = 0, b = 0, a = 1] = rgba[1].split(',').map(Number);
+  const baseValue = parseInt(hex[1], 16);
+  const mix = (top: number, shift: number) =>
+    Math.round(top * a + ((baseValue >> shift) & 255) * (1 - a));
+  const value = (mix(r, 16) << 16) | (mix(g, 8) << 8) | mix(b, 0);
+  return `#${value.toString(16).padStart(6, '0')}`;
+}
+
 type PressHandler = ((event: GestureResponderEvent) => void) | null | undefined;
 
 type Props = {
   label: string;
-  icon: ImageSourcePropType;
-  selectedIcon: ImageSourcePropType;
+  /** Calendar, cup or gear (TabIcon), outline or filled with its motion. */
+  icon: TabIconName;
   /** Filled in by `TabTrigger asChild`. */
   isFocused?: boolean | undefined;
   onPress?: PressHandler;
@@ -70,7 +86,6 @@ const getPending = () => pending;
 export function TabBarButton({
   label,
   icon,
-  selectedIcon,
   isFocused = false,
   onPress,
   onLongPress,
@@ -137,19 +152,19 @@ export function TabBarButton({
           down && !active && { backgroundColor: colors.surfaceAlt },
         ]}
       >
-        <Image
-          source={active ? selectedIcon : icon}
-          // Android fades every new image in (300 ms): the icon came after
-          // the name. iOS ignores the prop.
-          fadeDuration={0}
-          // Template glyphs (black on transparent), tinted by the theme.
-          style={[
-            styles.icon,
-            { tintColor: active ? colors.primary : colors.controlText },
-          ]}
+        <View
           accessibilityElementsHidden
-          importantForAccessibility="no"
-        />
+          importantForAccessibility="no-hide-descendants"
+        >
+          <TabIcon
+            name={icon}
+            active={active}
+            size={TAB_ICON_SIZE}
+            inactiveColor={colors.controlText}
+            activeColor={colors.primary}
+            hole={lensColor(colors.primarySoft, colors.surface)}
+          />
+        </View>
         <Animated.View
           testID={`tab-label-${label}`}
           accessibilityElementsHidden
@@ -216,10 +231,6 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     justifyContent: 'center',
-  },
-  icon: {
-    width: TAB_ICON_SIZE,
-    height: TAB_ICON_SIZE,
   },
   labelClip: {
     flexDirection: 'row',

@@ -1,9 +1,6 @@
-import { Image } from 'react-native';
 import { act, fireEvent, render, screen } from '@/test/utils';
 import { TabBarButton } from './TabBarButton';
-
-const icon = { uri: 'icon.png' };
-const selectedIcon = { uri: 'icon-fill.png' };
+import { TabIcon } from './TabIcon';
 
 function Bar({
   focused,
@@ -18,8 +15,7 @@ function Bar({
         <TabBarButton
           key={label}
           label={label}
-          icon={icon}
-          selectedIcon={selectedIcon}
+          icon={label === 'Jogos' ? 'jogos' : 'classificacao'}
           isFocused={label === focused}
           onPress={onPress}
         />
@@ -62,10 +58,10 @@ describe('TabBarButton switching', () => {
     expect(selected('Jogos')).toBe(true);
   });
 
-  it('shows new icons at once (no Android fade)', () => {
+  it('fills the pressed tab\u2019s icon at once', () => {
     render(<Bar focused="Jogos" />);
-    for (const image of screen.UNSAFE_getAllByType(Image)) {
-      expect(image.props.fadeDuration).toBe(0);
-    }
+    fireEvent.press(screen.getByRole('tab', { name: 'Classificação' }));
+    const icons = screen.UNSAFE_getAllByType(TabIcon);
+    expect(icons.map((icon) => icon.props.active)).toEqual([false, true]);
   });
 });

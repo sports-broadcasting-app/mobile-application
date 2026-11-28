@@ -47,6 +47,7 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 - The tab bar is `GlassTabBar` + `TabBarButton` over `GlassSurface` (`src/shared/ui`), the same on iOS and Android: never `NativeTabs` again, nor a hand-drawn bar. Tokens: `glass` (fill over the blur), `glassBorder` (hairline); active tab `primary` icon + name on `primarySoft`, inactive `controlText` icon only; tabs 52 pt high (≥ 44), each with `accessibilityRole="tab"`, its name as label and `selected` state.
 - The bar is wide (20 pt from each side): the active tab fits its icon and name, inactive tabs share the rest. A screen under the tabs must pad its scroll end with `useTabBarSpace()`, or the last row hides under the bar.
 - A sheet needs a way out besides picking: a "Pronto" footer or `BottomSheet closeButton` (the X). A sheet whose buttons all choose something without either is a finding.
+- Tab icons are `TabIcon` (SVG, `tabIconPaths.ts`), never PNGs: calendar (Jogos), cup/taça (Classificação), six-lobe gear (Configurações), each with the brand play. A new tab icon gets the same layers (outline; stand, body, play) and a short motion of its own when it becomes active, skipped under Reduce motion.
 
 ## Settings rows (PR #58)
 

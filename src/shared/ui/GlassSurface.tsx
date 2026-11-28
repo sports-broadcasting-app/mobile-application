@@ -80,8 +80,11 @@ export function GlassSurface({ style, blurTarget, children }: Props) {
       <BlurView
         intensity={60}
         tint={isDark ? 'dark' : 'light'}
-        blurMethod="dimezisBlurViewSdk31Plus"
-        {...(blurTarget ? { blurTarget } : {})}
+        // Android blurs only a BlurTargetView; without one (the Jogos view
+        // toggle) it asks for no blur instead of warning and falling back.
+        {...(blurTarget
+          ? { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const }
+          : { blurMethod: 'none' as const })}
         style={StyleSheet.absoluteFill}
       />
       <View
