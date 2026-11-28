@@ -90,19 +90,19 @@ You build and fix the Onde Passa app code: `app/` (routes) and `src/`. Follow CL
 - Icons: `@expo/vector-icons` is gone (its 1.3 MB font was the largest asset). `Icon` draws the 19 glyphs with `react-native-svg`; their paths were taken from the font's own outlines, so they look the same. Adding an icon = adding its MDI path to `ICON_PATHS` (24 pt grid, tested). Icons are hidden from screen readers: query them with `includeHiddenElements: true`.
 - Tests: `syncService.test.ts` ("with data already saved"), `database.test.ts` (600 rows, `markSynced`), `SyncContext.test.tsx` (`dataVersion`), `hash.test.ts`, `Icon.test.tsx`.
 
-## Configurações as one flat list (canvas P4)
+## Configurações as one flat list (canvas P4, PR #58)
 
 - `SettingsScreen` puts every sport in one `Card`, separated by a hairline; under a sport that is on, `CompetitionRow` (`pages/settings/ui/SettingsRows.tsx`): check + name on the left (the checkbox target, `follow-<slug>`), and the value on the right with › (`pick-team-<slug>` with the team or "Escolher"; F1: bell + reminder kinds, `session-reminders`). The value shows only while the competition is checked. One-league sports (NBA, NFL, `listsCompetitions: false`) get a `ValueRow` "Seu time". The nested grey `LinkRow` pills are gone. Test ids and accessibility labels did not change. Tests: `SettingsRows.test.tsx`, `screens.test.tsx`.
 - Tab bar fix found while checking it: `TabBarButton` sets `flexBasis/flexGrow/flexShrink` in both states. With only `flex: 1` on the inactive style, iOS kept the old basis after a switch and cut "Configurações" at the bar's edge.
 
-## Compact standings (canvas T1)
+## Compact standings (canvas T1, PR #58)
 
 - `STANDINGS_TABLE` (`shared/config/competitions.ts`) is what the table shows per sport, the column that ranks it last and `strong`: vôlei J, V-D, SETS (saldo), PTS; futebol J, V, SG, PTS; NBA/NFL V-D(-E), DIF, %. `STANDINGS_COLUMNS` (every column) still feeds each row's accessibility label (`describeStanding`), so screen readers lose nothing.
 - `STANDINGS_CUTS` per competition: Superligas after 8 (playoffs), Brasileirão after 16 (rebaixamento, `below`), NBA after 6 and 10 per conference; NFL none (divisions). Only rules that hold every season; a line is drawn after the row with that position when another row follows (`CutLine`, SVG dashes: iOS draws no dashed border on one side).
 - `StandingsScreen`: title = competition name, "Transferências" as a text link beside it (`open-transfers`), table in a `Card`, no legend block: tapping the header (`standings-header`) shows `legendOf(columns)` (`standings-legend`).
 - Tests: `StandingsList.test.tsx` (columns, cut lines, legend toggle, `describeCut`), `screens.test.tsx` (StandingsScreen).
 
-## Jogos: Cards or Agenda
+## Jogos: Cards or Agenda (PR #58)
 
 - `ViewToggle` (`pages/home/ui`) beside the Jogos title, icons C2 (card do jogo) and A3 (lista com play) from the canvas, drawn by `ViewModeIcon` (stroked SVG, outline/filled, `hole` = the lens color). The chosen side sits under a lens that slides (`Animated.spring` on `translateX`) and stretches on the way (`scaleX` 1.28 / `scaleY` 0.86, back with a spring): the Liquid Glass feel with React Native's own Animated (native driver), so Android has it too. The track is a `GlassSurface`.
 - `useHomeView` keeps the choice in AsyncStorage `@home_view` (`cards` default; anything else stored is ignored).
