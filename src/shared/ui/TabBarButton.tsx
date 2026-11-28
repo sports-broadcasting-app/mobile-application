@@ -93,10 +93,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
   },
+  // Every flex value is set in both states: when `flex: 1` was simply
+  // dropped, iOS kept the old basis and the active tab got too narrow for
+  // its name ("Configura…" cut by the bar).
   inactive: {
-    flex: 1,
+    flexBasis: 0,
+    flexGrow: 1,
+    flexShrink: 1,
   },
   active: {
+    flexBasis: 'auto',
+    flexGrow: 0,
     flexShrink: 0,
     paddingHorizontal: spacing.lg + 2,
   },

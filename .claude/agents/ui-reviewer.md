@@ -48,6 +48,15 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 - The bar is wide (20 pt from each side): the active tab fits its icon and name, inactive tabs share the rest. A screen under the tabs must pad its scroll end with `useTabBarSpace()`, or the last row hides under the bar.
 - A sheet needs a way out besides picking: a "Pronto" footer or `BottomSheet closeButton` (the X). A sheet whose buttons all choose something without either is a finding.
 
+## Settings rows
+
+- A value that belongs to a row (your team, a setting's current choice) goes at the end of that row with a chevron (`CompetitionRow` / `ValueRow` in Configurações), not in a boxed link under it. One card per group; hairlines between rows; no box inside a box.
+- Elements that switch between `flex: 1` and their own width (tab buttons) set `flexBasis`, `flexGrow` and `flexShrink` explicitly in both states.
+
+## View toggle (Jogos)
+
+- Cards/Agenda use the icon pair C2 + A3 of the canvas (24 pt grid, 2 pt stroke, outline = not chosen, filled = chosen, the brand play inside); keep the pair if a new view is added. The toggle is 84 × 36 pt, each side a button with "Ver em cards"/"Ver em agenda" and `selected`.
+
 ## Icons (PR #57)
 
 - Every icon is `Icon` (`src/shared/ui/Icon.tsx`) with a name from `ICON_PATHS`; no icon font, no `@expo/vector-icons`. A new icon is a Material Design Icons path added to `icons.ts`. Icons are decorative (hidden from screen readers): the text or label next to them must carry the meaning.

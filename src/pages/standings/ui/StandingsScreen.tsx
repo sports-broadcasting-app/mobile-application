@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '@/features/ads/ui/AdBanner';
 import { SegmentedChips } from '@/shared/ui/SegmentedChips';
+import { Card } from '@/shared/ui/Card';
 import { StandingsList } from './StandingsList';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useFavorites } from '@/entities/team/model/FavoritesContext';
@@ -24,14 +25,10 @@ import {
 import {
   COMPETITION_OPTIONS,
   getCompetition,
-  STANDINGS_COLUMNS,
+  STANDINGS_CUTS,
+  STANDINGS_TABLE,
 } from '@/shared/config/competitions';
-import {
-  iconSize,
-  radius,
-  spacing,
-  typography,
-} from '@/shared/theme/designTokens';
+import { iconSize, spacing } from '@/shared/theme/designTokens';
 import { useTabBarSpace } from '@/shared/ui/GlassTabBar';
 
 export default function StandingsScreen() {
@@ -44,21 +41,45 @@ export default function StandingsScreen() {
   const { data: standings } = useStandings(competition);
   const hasTransfers = useHasTransfers(competition);
   const router = useRouter();
-  const { sport } = getCompetition(competition);
+  const { sport, name } = getCompetition(competition);
+  const openTransfers = () =>
+    router.push({ pathname: '/transferencias', params: { competition } });
 
   return (
     <SafeAreaView
       edges={['top']}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
+      {/* The tab already says Classificação: the title names the table. */}
       <View style={styles.header}>
         <AppText
           variant="screenTitle"
           // Screen titles are already large; uncapped they broke mid-word.
           capped
+          numberOfLines={1}
+          style={styles.title}
         >
-          Classificação
+          {name}
         </AppText>
+        {hasTransfers && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Transferências da temporada"
+            testID="open-transfers"
+            hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            style={styles.transfers}
+            onPress={openTransfers}
+          >
+            <Icon
+              name="swap-horizontal"
+              size={iconSize.sm}
+              color={colors.primary}
+            />
+            <AppText variant="captionStrong" tone="accent" capped>
+              Transferências
+            </AppText>
+          </TouchableOpacity>
+        )}
       </View>
       <SegmentedChips
         options={COMPETITION_OPTIONS.filter((option) =>
@@ -80,34 +101,7 @@ export default function StandingsScreen() {
           />
         }
       >
-        {hasTransfers && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            testID="open-transfers"
-            style={[styles.transfers, { backgroundColor: colors.surface }]}
-            onPress={() =>
-              router.push({
-                pathname: '/transferencias',
-                params: { competition },
-              })
-            }
-          >
-            <Icon
-              name="swap-horizontal"
-              size={iconSize.md}
-              color={colors.primary}
-            />
-            <AppText variant="bodyStrong" style={styles.transfersText}>
-              Transferências da temporada
-            </AppText>
-            <Icon
-              name="chevron-right"
-              size={iconSize.md}
-              color={colors.textTertiary}
-            />
-          </TouchableOpacity>
-        )}
-        {STANDINGS_COLUMNS[sport].length === 0 ? (
+        {STANDINGS_TABLE[sport].length === 0 ? (
           <AppText
             variant="body"
             tone="secondary"
@@ -117,32 +111,16 @@ export default function StandingsScreen() {
             {`A classificação da ${getCompetition(competition).name} ainda não está no app. O calendário e onde passa cada sessão estão em Jogos.`}
           </AppText>
         ) : (
-          <StandingsList
-            sport={sport}
-            standings={standings ?? []}
-            teamsById={teamsById}
-            isFavorite={isFavorite}
-          />
+          <Card style={styles.table}>
+            <StandingsList
+              sport={sport}
+              standings={standings ?? []}
+              teamsById={teamsById}
+              isFavorite={isFavorite}
+              cuts={STANDINGS_CUTS[competition]}
+            />
+          </Card>
         )}
-        <View style={styles.legend} testID="standings-legend">
-          {STANDINGS_COLUMNS[sport].map(({ code, label }) => (
-            <AppText
-              variant="caption"
-              tone="tertiary"
-              key={code}
-              style={styles.legendItem}
-            >
-              <AppText
-                variant="caption"
-                tone="secondary"
-                style={styles.legendCode}
-              >
-                {code}
-              </AppText>
-              {`  ${label}`}
-            </AppText>
-          ))}
-        </View>
         <AdBanner />
       </ScrollView>
     </SafeAreaView>
@@ -154,8 +132,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
+  },
+  title: {
+    flex: 1,
   },
   content: {
     // Lets the ad banner sit right above the tab bar on a short table.
@@ -164,31 +148,16 @@ const styles = StyleSheet.create({
   },
   transfers: {
     alignItems: 'center',
-    borderRadius: radius.md,
     flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-    marginHorizontal: spacing.lg,
-    padding: spacing.md,
+    gap: spacing.xs,
   },
-  transfersText: {
-    flex: 1,
+  table: {
+    marginHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
   },
   unavailable: {
     lineHeight: 20,
     padding: spacing.lg,
     textAlign: 'center',
-  },
-  legend: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    padding: spacing.lg,
-    rowGap: spacing.sm,
-  },
-  legendItem: {
-    width: '50%',
-  },
-  legendCode: {
-    fontWeight: typography.weight.bold,
   },
 });
