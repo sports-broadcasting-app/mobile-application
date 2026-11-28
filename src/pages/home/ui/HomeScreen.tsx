@@ -13,6 +13,7 @@ import { AdBanner } from '@/features/ads/ui/AdBanner';
 import { AppText } from '@/shared/ui/AppText';
 import { Card } from '@/shared/ui/Card';
 import { CompetitionsSheet } from '@/features/follow-competitions/ui/CompetitionsSheet';
+import { AgendaList } from './AgendaList';
 import { DayStrip } from './DayStrip';
 import { GrandPrixCard } from './GrandPrixCard';
 import { IconButton } from '@/shared/ui/IconButton';
@@ -21,15 +22,23 @@ import { MatchRow } from './MatchRow';
 import { NewsCard } from '@/features/follow-competitions/ui/NewsCard';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SessionRow } from '@/entities/session/ui/SessionRow';
+import { ViewToggle } from './ViewToggle';
 import { WatchSheet } from '@/features/watch-match/ui/WatchSheet';
 import { SegmentedChips } from '@/shared/ui/SegmentedChips';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useSync } from '@/shared/api/sync/SyncContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { useHomeDay } from '../model/useHomeDay';
+import { useHomeView } from '../model/useHomeView';
+import { buildAgenda } from '../lib/agenda';
 import { useNextSessions, useTeamsById } from '@/shared/api/queries';
 import { Match } from '@/shared/api/snapshot';
-import { formatDay, formatRelativeSync, getDayBounds } from '@/shared/lib/date';
+import {
+  formatDay,
+  formatRelativeSync,
+  formatTime,
+  getDayBounds,
+} from '@/shared/lib/date';
 import {
   chipRow,
   describeNext,
@@ -81,6 +90,14 @@ export default function HomeScreen() {
   const { day, sections, isEmpty, next, eventDays, isFavoriteMatch } =
     useHomeDay(today, offset, filter, scope);
   const chips = chipRow(filter, followedSports, followedIn);
+  const [view, setView] = useHomeView();
+  const now = Date.now();
+  const agenda = useMemo(
+    () => buildAgenda(sections, now, offset === 0),
+    // `now` moves every render; the agenda follows the data and the day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sections, offset],
+  );
 
   const [newCompetition] = news;
   // From the start of today: a stable query key all day long.
@@ -136,21 +153,24 @@ export default function HomeScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
     >
       <View style={styles.header}>
-        <AppText
-          numberOfLines={1}
-          // Screen titles are already large; uncapped they broke mid-word.
-          capped
-          style={styles.title}
-        >
-          {homeTitle(filter)}
-        </AppText>
-        <AppText variant="caption" tone="secondary">
-          {refreshFailed
-            ? 'Sem conexão: mostrando dados salvos'
-            : lastSyncAt !== null
-              ? formatRelativeSync(lastSyncAt, Date.now())
-              : ''}
-        </AppText>
+        <View style={styles.headerText}>
+          <AppText
+            numberOfLines={1}
+            // Screen titles are already large; uncapped they broke mid-word.
+            capped
+            style={styles.title}
+          >
+            {homeTitle(filter)}
+          </AppText>
+          <AppText variant="caption" tone="secondary">
+            {refreshFailed
+              ? 'Sem conexão: mostrando dados salvos'
+              : lastSyncAt !== null
+                ? formatRelativeSync(lastSyncAt, Date.now())
+                : ''}
+          </AppText>
+        </View>
+        <ViewToggle value={view} onChange={setView} />
       </View>
 
       <DayStrip
@@ -223,40 +243,50 @@ export default function HomeScreen() {
           {formatDay(day)}
         </AppText>
 
-        {sections.map((section) => (
-          <View key={section.key}>
-            {section.title !== '' && (
-              <SectionHeader
-                title={section.title}
-                testID={`section-${section.key}`}
-                style={styles.sectionHeader}
-                icon={
-                  section.favorite ? (
-                    <Icon
-                      name="star"
-                      size={iconSize.sm}
-                      color={colors.primary}
-                    />
-                  ) : undefined
-                }
-                detail={sectionDetail(section)}
-              />
-            )}
-            {section.matches.map((match) =>
-              renderMatch(match, Boolean(section.favorite)),
-            )}
-            {groupByGrandPrix(section.sessions).map((group) => (
-              <GrandPrixCard
-                key={group.grandPrixId}
-                grandPrix={group.grandPrix}
-                circuit={group.circuit}
-                sessions={group.sessions}
-                onPress={() => openGrandPrix(group.grandPrixId)}
-              />
-            ))}
-          </View>
-        ))}
-
+        {view === 'agenda' ? (
+          <AgendaList
+            agenda={agenda}
+            teamsById={teamsById}
+            isFavoriteMatch={isFavoriteMatch}
+            nowLabel={formatTime(new Date(now).toISOString())}
+            onMatch={setSelected}
+            onSession={(session) => openGrandPrix(session.grandPrixId)}
+          />
+        ) : (
+          sections.map((section) => (
+            <View key={section.key}>
+              {section.title !== '' && (
+                <SectionHeader
+                  title={section.title}
+                  testID={`section-${section.key}`}
+                  style={styles.sectionHeader}
+                  icon={
+                    section.favorite ? (
+                      <Icon
+                        name="star"
+                        size={iconSize.sm}
+                        color={colors.primary}
+                      />
+                    ) : undefined
+                  }
+                  detail={sectionDetail(section)}
+                />
+              )}
+              {section.matches.map((match) =>
+                renderMatch(match, Boolean(section.favorite)),
+              )}
+              {groupByGrandPrix(section.sessions).map((group) => (
+                <GrandPrixCard
+                  key={group.grandPrixId}
+                  grandPrix={group.grandPrix}
+                  circuit={group.circuit}
+                  sessions={group.sessions}
+                  onPress={() => openGrandPrix(group.grandPrixId)}
+                />
+              ))}
+            </View>
+          ))
+        )}
         {isEmpty && (
           <AppText variant="body" tone="secondary" style={styles.empty}>
             {onlySessions(scope)
@@ -309,8 +339,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
+  },
+  headerText: {
+    flex: 1,
   },
   title: {
     fontSize: typography.size.title + 4,

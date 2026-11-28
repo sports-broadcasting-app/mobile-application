@@ -75,8 +75,11 @@ iOS and Android; icons only, the active tab shows its name):
                                  again back to the sport) + "Editar" (Suas competições sheet);
                                  "Todos" groups the day: Seus times first, then one section per competition (F1: GrandPrixCard);
                                  a day with fewer than 3 games is filled with the next games and sessions;
-                                 NewsCard offers once a new competition of a sport the user does not follow
-  Classificacao (/classificacao) → standings per followed competition (columns depend on the sport)
+                                 NewsCard offers once a new competition of a sport the user does not follow;
+                                 ViewToggle beside the title: Cards (the sections above) or Agenda (AgendaList: the day by time,
+                                 a line at now, today's finished games folded), kept in @home_view
+  Classificacao (/classificacao) → standings per followed competition: title = competition name (+ "Transferências" link), compact table
+                                 (STANDINGS_TABLE: few columns, the ranking one last in bold), cut lines (STANDINGS_CUTS), header tap = legend
   Configuracoes (/configuracoes) → reminders switch; Esportes e competições (sport switch, competition checks (2+ competitions or `listsCompetitions`: football, motorsport), team sheet;
                                  F1: "Avisos" → SessionRemindersSheet by session kind); theme
 

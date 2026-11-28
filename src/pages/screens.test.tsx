@@ -100,6 +100,21 @@ describe('HomeScreen', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it('lists the day by time in Agenda, and keeps the choice', async () => {
+    mockDayMatches([scheduledMatch]);
+    render(<HomeScreen />);
+    await screen.findByTestId('match-card-100');
+    fireEvent.press(screen.getByRole('button', { name: 'Ver em agenda' }));
+    expect(await screen.findByTestId('agenda-m-100')).toBeTruthy();
+    expect(screen.queryByTestId('match-card-100')).toBeNull();
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('@home_view', 'agenda');
+    // The agenda opens the same where-to-watch sheet.
+    fireEvent.press(screen.getByTestId('agenda-m-100'));
+    expect(
+      screen.getByText('Quer abrir o app onde o jogo vai passar?'),
+    ).toBeTruthy();
+  });
+
   it('opens the detail from the where-to-watch sheet', async () => {
     mockDayMatches([scheduledMatch]);
     render(<HomeScreen />);
@@ -265,7 +280,7 @@ describe('StandingsScreen', () => {
   it('links to transfers only when there are some', async () => {
     (getStandings as jest.Mock).mockResolvedValue([]);
     const { unmount } = render(<StandingsScreen />);
-    await screen.findByTestId('standings-legend');
+    await screen.findByTestId('standings-header');
     expect(screen.queryByTestId('open-transfers')).toBeNull();
     unmount();
 
@@ -278,12 +293,15 @@ describe('StandingsScreen', () => {
     });
   });
 
-  it('explains every column in the legend', async () => {
+  it('names the table after the competition and explains the columns on tap', async () => {
     (getStandings as jest.Mock).mockResolvedValue([]);
     render(<StandingsScreen />);
-    const legend = await screen.findByTestId('standings-legend');
-    expect(legend).toHaveTextContent(/P\s+Pontos/);
-    expect(legend).toHaveTextContent(/SP\s+Sets perdidos/);
+    expect(await screen.findByText('Superliga Masculina')).toBeTruthy();
+    expect(screen.queryByTestId('standings-legend')).toBeNull();
+    fireEvent.press(screen.getByTestId('standings-header'));
+    const legend = screen.getByTestId('standings-legend');
+    expect(legend).toHaveTextContent(/PTS pontos/);
+    expect(legend).toHaveTextContent(/SETS saldo de sets/);
   });
 
   it('switches to the football columns for the Brasileirão', async () => {
@@ -294,11 +312,12 @@ describe('StandingsScreen', () => {
     render(<StandingsScreen />);
     fireEvent.press(screen.getByText('Brasileirão'));
     const row = await screen.findByTestId('standing-row-262');
-    expect(row).toHaveTextContent(/Flamengo\s*76\s*34\s*23\s*7\s*4\s*42/);
+    // J, V, SG and the points last.
+    expect(row).toHaveTextContent(/Flamengo\s*34\s*23\s*\+42\s*76$/);
+    fireEvent.press(screen.getByTestId('standings-header'));
     const legend = screen.getByTestId('standings-legend');
-    expect(legend).toHaveTextContent(/E\s+Empates/);
-    expect(legend).toHaveTextContent(/SG\s+Saldo de gols/);
-    expect(legend).not.toHaveTextContent(/Sets/);
+    expect(legend).toHaveTextContent(/SG saldo de gols/);
+    expect(legend).not.toHaveTextContent(/sets/);
   });
 });
 
@@ -410,6 +429,9 @@ describe('SettingsScreen', () => {
     // Basketball and American football are one league: the sport row says it.
     expect(screen.queryByTestId('follow-nba')).toBeNull();
     expect(screen.queryByTestId('follow-nfl')).toBeNull();
+    // Their team is a plain "Seu time" line under the sport.
+    expect(screen.getByLabelText('Escolher seu time em NBA')).toBeTruthy();
+    expect(screen.getAllByText('Seu time').length).toBeGreaterThan(0);
   });
 
   it('picks and removes a favorite from the team sheet', async () => {

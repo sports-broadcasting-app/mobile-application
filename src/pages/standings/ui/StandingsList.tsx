@@ -1,19 +1,32 @@
-import { Fragment } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Fragment, useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import Svg, { Line } from 'react-native-svg';
 import { AppText } from '@/shared/ui/AppText';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { Sport, Standing, Team } from '@/shared/api/snapshot';
 import { describeStanding } from '@/entities/match/lib/accessibility';
 import { getTeamName } from '@/shared/lib/teamName';
 import { TeamCircle } from '@/entities/team/ui/TeamCircle';
-import { STANDINGS_COLUMNS } from '@/shared/config/competitions';
-import { sectionLabel, spacing, typography } from '@/shared/theme/designTokens';
+import {
+  STANDINGS_COLUMNS,
+  STANDINGS_TABLE,
+  type StandingsCut,
+  type StandingsTableColumn,
+} from '@/shared/config/competitions';
+import {
+  sectionLabel,
+  spacing,
+  touchTarget,
+  typography,
+} from '@/shared/theme/designTokens';
 
 interface StandingsListProps {
   sport: Sport;
   standings: Standing[];
   teamsById: Map<string, Team>;
   isFavorite: (teamId: string) => boolean;
+  /** Lines across the table (playoffs, relegation), inside each group. */
+  cuts?: StandingsCut[] | undefined;
 }
 
 /**
@@ -32,106 +45,158 @@ export function groupStandings(
   return groups;
 }
 
+/** "Playoffs: até o 8º" / "Rebaixamento: a partir do 17º". */
+export function describeCut({ after, label, below }: StandingsCut): string {
+  return below
+    ? `${label}: a partir do ${after + 1}º`
+    : `${label}: até o ${after}º`;
+}
+
+/** "J jogos · V-D vitórias e derrotas · …", the table's legend in one line. */
+export function legendOf(columns: StandingsTableColumn[]): string {
+  return columns.map(({ code, label }) => `${code} ${label}`).join(' · ');
+}
+
+function CutLine({ cut }: { cut: StandingsCut }) {
+  const { colors } = useTheme();
+  const color = cut.below ? colors.error : colors.primary;
+  return (
+    <View
+      accessible
+      accessibilityLabel={describeCut(cut)}
+      testID={`standing-cut-${cut.after}`}
+      style={styles.cut}
+    >
+      {/* SVG: iOS draws no dashed border on a single side. */}
+      <Svg height={2} style={styles.cutLine}>
+        <Line
+          x1="0"
+          y1="1"
+          x2="100%"
+          y2="1"
+          stroke={color}
+          strokeWidth={1.5}
+          strokeDasharray="4 3"
+        />
+      </Svg>
+      <AppText variant="tiny" capped style={[styles.cutLabel, { color }]}>
+        {`${cut.label.toUpperCase()} ${cut.below ? '↓' : '↑'}`}
+      </AppText>
+    </View>
+  );
+}
+
+/**
+ * The compact table: position, team, a few numbers, and the number that
+ * ranks it last and in bold. Tapping the header explains the columns.
+ */
 export function StandingsList({
   sport,
   standings,
   teamsById,
   isFavorite,
+  cuts = [],
 }: StandingsListProps) {
   const { colors } = useTheme();
-  const columns = STANDINGS_COLUMNS[sport];
+  const [explained, setExplained] = useState(false);
+  const columns = STANDINGS_TABLE[sport];
 
-  const renderRow = (standing: Standing) => {
+  const renderRow = (standing: Standing, next: Standing | undefined) => {
     const team = teamsById.get(standing.teamId);
     if (!team) return null;
     const favorite = isFavorite(team.id);
+    const cut = next
+      ? cuts.find(({ after }) => standing.position === after)
+      : undefined;
 
     return (
-      <View
-        key={team.id}
-        accessible
-        accessibilityLabel={describeStanding(
-          standing,
-          team.name,
-          columns,
-          favorite,
-        )}
-        testID={`standing-row-${team.id}`}
-        style={[
-          styles.row,
-          { borderBottomColor: colors.borderLight },
-          favorite && { backgroundColor: colors.primarySoft },
-        ]}
-      >
-        <AppText
-          variant="caption"
-          tone="secondary"
-          capped
-          style={styles.position}
+      <Fragment key={team.id}>
+        <View
+          accessible
+          accessibilityLabel={describeStanding(
+            standing,
+            team.name,
+            STANDINGS_COLUMNS[sport],
+            favorite,
+          )}
+          testID={`standing-row-${team.id}`}
+          style={[
+            styles.row,
+            favorite && { backgroundColor: colors.primarySoft },
+          ]}
         >
-          {standing.position}
-        </AppText>
-        <View style={styles.team}>
-          <TeamCircle team={team} size={24} />
-          <AppText
-            variant="bodyStrong"
-            capped
-            numberOfLines={1}
-            style={styles.teamCode}
-          >
-            {getTeamName(team.name)}
-          </AppText>
-        </View>
-        {columns.map(({ code, value }, index) => (
           <AppText
             variant="caption"
+            tone="secondary"
             capped
-            key={code}
-            style={[styles.column, index === 0 && styles.points]}
+            style={styles.position}
           >
-            {value(standing)}
+            {standing.position}
           </AppText>
-        ))}
-      </View>
+          <View style={styles.team}>
+            <TeamCircle team={team} size={22} />
+            <AppText
+              variant="body"
+              tone={favorite ? 'accent' : 'primary'}
+              capped
+              numberOfLines={1}
+              style={styles.teamName}
+            >
+              {getTeamName(team.name)}
+            </AppText>
+          </View>
+          {columns.map(({ code, text, strong, wide }) => (
+            <AppText
+              key={code}
+              variant={strong ? 'labelStrong' : 'caption'}
+              tone={strong ? 'primary' : 'secondary'}
+              capped
+              style={[styles.column, wide && styles.wide]}
+            >
+              {text(standing)}
+            </AppText>
+          ))}
+        </View>
+        {cut ? <CutLine cut={cut} /> : null}
+      </Fragment>
     );
   };
 
   return (
     <View>
-      <View
-        // Each row's label names its columns; the codes alone ("P J V") are noise.
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.row, { borderBottomColor: colors.border }]}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={
+          explained ? 'Esconder o que são as colunas' : 'O que são as colunas'
+        }
+        testID="standings-header"
+        style={styles.header}
+        onPress={() => setExplained((open) => !open)}
       >
-        <AppText
-          variant="caption"
-          tone="tertiary"
-          capped
-          style={styles.position}
-        >
-          #
-        </AppText>
-        <AppText
-          variant="caption"
-          tone="tertiary"
-          capped
-          style={styles.headerTeam}
-        >
-          Time
-        </AppText>
-        {columns.map(({ code }) => (
+        <View style={styles.position} />
+        <View style={styles.team} />
+        {columns.map(({ code, wide }) => (
           <AppText
-            variant="caption"
+            variant="tiny"
             tone="tertiary"
             capped
             key={code}
-            style={styles.column}
+            style={[styles.column, wide && styles.wide]}
           >
             {code}
           </AppText>
         ))}
-      </View>
+      </TouchableOpacity>
+      {explained ? (
+        <AppText
+          variant="caption"
+          tone="secondary"
+          testID="standings-legend"
+          style={[styles.legend, { backgroundColor: colors.surfaceAlt }]}
+        >
+          {legendOf(columns)}
+        </AppText>
+      ) : null}
 
       {groupStandings(standings).map(({ name, rows }, index) => (
         <Fragment key={index}>
@@ -151,7 +216,7 @@ export function StandingsList({
               {name}
             </AppText>
           )}
-          {rows.map(renderRow)}
+          {rows.map((standing, row) => renderRow(standing, rows[row + 1]))}
         </Fragment>
       ))}
     </View>
@@ -159,23 +224,32 @@ export function StandingsList({
 }
 
 const styles = StyleSheet.create({
+  header: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    minHeight: touchTarget - 8,
+    paddingHorizontal: spacing.md,
+  },
+  legend: {
+    marginBottom: spacing.xs,
+    marginHorizontal: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: spacing.sm,
+  },
   row: {
     alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
   },
   group: {
     ...sectionLabel,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
   position: {
-    width: 24,
-  },
-  headerTeam: {
-    flex: 1,
+    width: 26,
   },
   team: {
     alignItems: 'center',
@@ -183,14 +257,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  teamCode: {
+  teamName: {
     flexShrink: 1,
   },
   column: {
-    textAlign: 'center',
-    width: 32,
+    textAlign: 'right',
+    width: 30,
   },
-  points: {
+  wide: {
+    width: 42,
+  },
+  cut: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 2,
+  },
+  cutLine: {
+    flex: 1,
+  },
+  cutLabel: {
     fontWeight: typography.weight.bold,
+    letterSpacing: 0.4,
   },
 });

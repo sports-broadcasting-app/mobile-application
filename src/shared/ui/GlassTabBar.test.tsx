@@ -90,9 +90,16 @@ describe('TabBarButton', () => {
     );
     const style = (name: string) =>
       flat(screen.getByRole('tab', { name }).props.style);
-    expect(style('Classificação').flex).toBe(1);
-    expect(style('Jogos').flex).toBeUndefined();
-    expect(style('Jogos').flexShrink).toBe(0);
+    expect(style('Classificação')).toMatchObject({
+      flexBasis: 0,
+      flexGrow: 1,
+      flexShrink: 1,
+    });
+    expect(style('Jogos')).toMatchObject({
+      flexBasis: 'auto',
+      flexGrow: 0,
+      flexShrink: 0,
+    });
   });
 
   it('passes presses and long presses on', () => {

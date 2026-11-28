@@ -1,5 +1,11 @@
-import { render, screen } from '@/test/utils';
-import { groupStandings, StandingsList } from './StandingsList';
+import { fireEvent, render, screen } from '@/test/utils';
+import {
+  describeCut,
+  groupStandings,
+  legendOf,
+  StandingsList,
+} from './StandingsList';
+import { STANDINGS_TABLE } from '@/shared/config/competitions';
 import { Standing, Team } from '@/shared/api/snapshot';
 
 const teams: Team[] = [
@@ -66,7 +72,10 @@ describe('StandingsList', () => {
     expect(
       screen.getByText('DIF', { includeHiddenElements: true }),
     ).toBeTruthy();
-    expect(screen.getByTestId('standing-row-1')).toHaveTextContent(/88$/);
+    // V-D, DIF and the winning percentage last.
+    expect(screen.getByTestId('standing-row-1')).toHaveTextContent(
+      /8-1\s*\+88\s*89%$/,
+    );
   });
 
   it('shows no division header for a single table', () => {
@@ -94,5 +103,52 @@ describe('StandingsList', () => {
     expect(
       screen.getByLabelText(/^1º, Bills, 8 vitórias, 1 derrota,/),
     ).toBeTruthy();
+  });
+
+  it('draws a cut line after its position, not after the last row', () => {
+    render(
+      <StandingsList
+        sport="futebol"
+        standings={[standing('1', 1), standing('2', 2), standing('3', 3)]}
+        teamsById={teamsById}
+        isFavorite={() => false}
+        cuts={[
+          { after: 2, label: 'Rebaixamento', below: true },
+          { after: 3, label: 'Nada' },
+        ]}
+      />,
+    );
+    expect(screen.getByLabelText('Rebaixamento: a partir do 3º')).toBeTruthy();
+    expect(screen.queryByTestId('standing-cut-3')).toBeNull();
+  });
+
+  it('explains the columns when the header is tapped, and hides them again', () => {
+    render(
+      <StandingsList
+        sport="volei"
+        standings={[standing('1', 1)]}
+        teamsById={teamsById}
+        isFavorite={() => false}
+      />,
+    );
+    fireEvent.press(
+      screen.getByRole('button', { name: 'O que são as colunas' }),
+    );
+    expect(screen.getByTestId('standings-legend')).toHaveTextContent(
+      legendOf(STANDINGS_TABLE.volei),
+    );
+    fireEvent.press(screen.getByTestId('standings-header'));
+    expect(screen.queryByTestId('standings-legend')).toBeNull();
+  });
+});
+
+describe('describeCut', () => {
+  it('says who is above or below the line', () => {
+    expect(describeCut({ after: 8, label: 'Playoffs' })).toBe(
+      'Playoffs: até o 8º',
+    );
+    expect(describeCut({ after: 16, label: 'Rebaixamento', below: true })).toBe(
+      'Rebaixamento: a partir do 17º',
+    );
   });
 });

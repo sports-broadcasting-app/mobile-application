@@ -166,3 +166,127 @@ export const STANDINGS_COLUMNS: Record<Sport, StandingsColumn[]> = {
     },
   ],
 };
+
+/** A column of the compact table: text to show, and its name for the legend. */
+export interface StandingsTableColumn {
+  code: string;
+  label: string;
+  text: (standing: Standing) => string;
+  /** The column that orders the table: last, in bold. */
+  strong?: boolean;
+  /** Wider than a two-digit number ("7-1", "+14", "100%"). */
+  wide?: boolean;
+}
+
+const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+const winPct = (s: Standing) =>
+  s.matches > 0
+    ? `${Math.round((100 * (s.wins + s.draws / 2)) / s.matches)}%`
+    : '–';
+const record = (s: Standing) =>
+  s.draws > 0 ? `${s.wins}-${s.losses}-${s.draws}` : `${s.wins}-${s.losses}`;
+
+/**
+ * What the table shows of each sport: few columns, the one that ranks the
+ * table last and in bold. Screen readers still get every column of
+ * `STANDINGS_COLUMNS` in each row's label.
+ */
+export const STANDINGS_TABLE: Record<Sport, StandingsTableColumn[]> = {
+  volei: [
+    { code: 'J', label: 'jogos', text: (s) => String(s.matches) },
+    { code: 'V-D', label: 'vitórias e derrotas', text: record, wide: true },
+    {
+      code: 'SETS',
+      label: 'saldo de sets',
+      text: (s) => signed(s.scoredFor - s.scoredAgainst),
+      wide: true,
+    },
+    {
+      code: 'PTS',
+      label: 'pontos',
+      text: (s) => String(s.points),
+      strong: true,
+    },
+  ],
+  futebol: [
+    { code: 'J', label: 'jogos', text: (s) => String(s.matches) },
+    { code: 'V', label: 'vitórias', text: (s) => String(s.wins) },
+    {
+      code: 'SG',
+      label: 'saldo de gols',
+      text: (s) => signed(s.scoredFor - s.scoredAgainst),
+      wide: true,
+    },
+    {
+      code: 'PTS',
+      label: 'pontos',
+      text: (s) => String(s.points),
+      strong: true,
+    },
+  ],
+  'futebol-americano': [
+    {
+      code: 'V-D',
+      label: 'vitórias e derrotas (e empates)',
+      text: record,
+      wide: true,
+    },
+    {
+      code: 'DIF',
+      label: 'diferença de pontos',
+      text: (s) => signed(s.scoredFor - s.scoredAgainst),
+      wide: true,
+    },
+    {
+      code: '%',
+      label: 'aproveitamento',
+      text: winPct,
+      strong: true,
+      wide: true,
+    },
+  ],
+  automobilismo: [],
+  basquete: [
+    { code: 'V-D', label: 'vitórias e derrotas', text: record, wide: true },
+    {
+      code: 'DIF',
+      label: 'diferença de pontos',
+      text: (s) => signed(s.scoredFor - s.scoredAgainst),
+      wide: true,
+    },
+    {
+      code: '%',
+      label: 'aproveitamento',
+      text: winPct,
+      strong: true,
+      wide: true,
+    },
+  ],
+};
+
+/**
+ * A line across the table after a position (inside each group): who goes to
+ * the playoffs, who goes down. Only rules that hold every season.
+ */
+export interface StandingsCut {
+  after: number;
+  label: string;
+  /** The line marks those below it (relegation), not those above. */
+  below?: boolean;
+}
+
+export const STANDINGS_CUTS: Record<CompetitionSlug, StandingsCut[]> = {
+  // 12 teams; the top 8 play the quarterfinals.
+  masculina: [{ after: 8, label: 'Playoffs' }],
+  feminina: [{ after: 8, label: 'Playoffs' }],
+  // 20 teams; the last 4 go down.
+  'serie-a': [{ after: 16, label: 'Rebaixamento', below: true }],
+  // Per conference: 1–6 straight to the playoffs, 7–10 in the play-in.
+  nba: [
+    { after: 6, label: 'Playoffs' },
+    { after: 10, label: 'Play-in' },
+  ],
+  // Divisions: the playoff picture is per conference, not shown here.
+  nfl: [],
+  f1: [],
+};

@@ -1,21 +1,12 @@
-import { useState, type ReactNode } from 'react';
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Icon } from '@/shared/ui/Icon';
+import { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppearancePicker } from '@/features/choose-theme/ui/AppearancePicker';
 import { AppText } from '@/shared/ui/AppText';
 import { Card } from '@/shared/ui/Card';
-import { CheckRow } from '@/shared/ui/CheckRow';
 import { ReminderToggle } from '@/features/reminders/ui/ReminderToggle';
 import { SportToggleRow } from '@/shared/ui/SportToggleRow';
-import { TeamCircle } from '@/entities/team/ui/TeamCircle';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SessionRemindersSheet } from '@/features/reminders/ui/SessionRemindersSheet';
 import { TeamSheet } from '@/features/pick-team/ui/TeamSheet';
@@ -32,60 +23,12 @@ import { CompetitionSlug, Team } from '@/shared/api/snapshot';
 import { getTeamName } from '@/shared/lib/teamName';
 import { promptExactAlarms } from '@/features/reminders/lib/exactAlarmPrompt';
 import { getCompetition, SPORTS } from '@/shared/config/competitions';
-import {
-  iconSize,
-  radius,
-  spacing,
-  touchTarget,
-} from '@/shared/theme/designTokens';
+import { spacing } from '@/shared/theme/designTokens';
 import { useTabBarSpace } from '@/shared/ui/GlassTabBar';
+import { CompetitionRow, ValueRow, type RowValue } from './SettingsRows';
 
 /** Asked once: the first team is when reminders start to make sense. */
 export const REMINDERS_OFFERED_KEY = '@reminders_offered';
-
-/** Indent of what sits under a sport, past its 34 pt icon. */
-const INDENT = 34 + spacing.md;
-
-interface LinkRowProps {
-  icon: ReactNode;
-  children: ReactNode;
-  onPress: () => void;
-  accessibilityLabel: string;
-  testID: string;
-}
-
-/** "Seu time: X" or "Avisos: Y", opening the sheet that changes it. */
-function LinkRow({
-  icon,
-  children,
-  onPress,
-  accessibilityLabel,
-  testID,
-}: LinkRowProps) {
-  const { colors } = useTheme();
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      testID={testID}
-      style={[
-        styles.linkRow,
-        { backgroundColor: colors.background, borderColor: colors.borderLight },
-      ]}
-      onPress={onPress}
-    >
-      {icon}
-      <AppText numberOfLines={1} tone="secondary" style={styles.linkText}>
-        {children}
-      </AppText>
-      <Icon
-        name="chevron-right"
-        size={iconSize.md}
-        color={colors.textTertiary}
-      />
-    </TouchableOpacity>
-  );
-}
 
 export default function SettingsScreen() {
   const { colors } = useTheme();
@@ -139,29 +82,26 @@ export default function SettingsScreen() {
     );
   };
 
-  const renderTeamButton = (slug: CompetitionSlug, name: string) => {
+  /** Your team in a competition, or "Escolher" while there is none. */
+  const teamValue = (slug: CompetitionSlug, name: string): RowValue => {
     const teamId = favorites[slug];
     const team = teamId ? teamsById.get(teamId) : undefined;
-    return team ? (
-      <LinkRow
-        icon={<TeamCircle team={team} size={24} />}
-        accessibilityLabel={`Seu time em ${name}: ${getTeamName(team.name)}. Trocar`}
-        testID={`pick-team-${slug}`}
-        onPress={() => setPicking(slug)}
-      >
-        Seu time:{' '}
-        <AppText variant="bodyStrong">{getTeamName(team.name)}</AppText>
-      </LinkRow>
-    ) : (
-      <LinkRow
-        icon={<Icon name="plus" size={iconSize.md} color={colors.primary} />}
-        accessibilityLabel={`Escolher seu time em ${name}`}
-        testID={`pick-team-${slug}`}
-        onPress={() => setPicking(slug)}
-      >
-        <AppText tone="accent">Escolher seu time</AppText>
-      </LinkRow>
-    );
+    const onPress = () => setPicking(slug);
+    const testID = `pick-team-${slug}`;
+    return team
+      ? {
+          text: getTeamName(team.name),
+          accessibilityLabel: `Seu time em ${name}: ${getTeamName(team.name)}. Trocar`,
+          testID,
+          onPress,
+        }
+      : {
+          text: 'Escolher',
+          isAction: true,
+          accessibilityLabel: `Escolher seu time em ${name}`,
+          testID,
+          onPress,
+        };
   };
 
   // Formula 1 has no team to follow: its reminders go by kind of session.
@@ -171,23 +111,16 @@ export default function SettingsScreen() {
       : REMINDER_KINDS.filter(({ kind }) => sessionKinds.includes(kind))
           .map(({ label }) => label)
           .join(', ');
-  const renderReminderKinds = (name: string) =>
-    notificationsSupported ? (
-      <LinkRow
-        icon={
-          <Icon
-            name="bell-outline"
-            size={iconSize.md}
-            color={colors.textSecondary}
-          />
+  const reminderKindsValue = (name: string): RowValue | null =>
+    notificationsSupported
+      ? {
+          text: kindsLabel,
+          icon: 'bell-outline',
+          accessibilityLabel: `Avisos de ${name}: ${kindsLabel}. Alterar`,
+          testID: 'session-reminders',
+          onPress: () => setEditingKinds(true),
         }
-        accessibilityLabel={`Avisos de ${name}: ${kindsLabel}. Alterar`}
-        testID="session-reminders"
-        onPress={() => setEditingKinds(true)}
-      >
-        Avisos: <AppText variant="bodyStrong">{kindsLabel}</AppText>
-      </LinkRow>
-    ) : null;
+      : null;
 
   return (
     <SafeAreaView
@@ -217,58 +150,66 @@ export default function SettingsScreen() {
           title="Esportes e competições"
           style={styles.sectionHeader}
         />
-        {SPORTS.map(({ sport, name, listsCompetitions }) => {
-          const own = competitionsOfSport(sport);
-          if (own.length === 0) return null;
-          const on = sportOn(sport);
-          return (
-            <Card key={sport} style={[styles.group, styles.sportGroup]}>
-              <SportToggleRow
-                sport={sport}
-                name={name}
-                on={on}
-                locked={sportLocked(sport)}
-                onChange={(next) => setSport(sport, next)}
-                accessibilityLabel={`Acompanhar ${name}`}
-                compact
-              />
-              {on &&
-                own.map((slug) => {
-                  const info = getCompetition(slug);
-                  const checked = followed.includes(slug);
-                  return (
-                    <View
-                      key={slug}
-                      style={[
-                        styles.competition,
-                        { borderTopColor: colors.borderLight },
-                      ]}
-                    >
-                      {(own.length > 1 || listsCompetitions) && (
-                        <CheckRow
+        {/* One card, one line per sport and per competition: the value of
+            a competition (your team, the F1 reminders) sits at the end of
+            its line, as in the system settings. */}
+        <Card style={[styles.group, styles.sports]}>
+          {SPORTS.filter(
+            ({ sport }) => competitionsOfSport(sport).length > 0,
+          ).map(({ sport, name, listsCompetitions }, index) => {
+            const own = competitionsOfSport(sport);
+            const on = sportOn(sport);
+            return (
+              <View
+                key={sport}
+                style={
+                  index > 0 && [
+                    styles.sportDivider,
+                    { borderTopColor: colors.border },
+                  ]
+                }
+              >
+                <SportToggleRow
+                  sport={sport}
+                  name={name}
+                  on={on}
+                  locked={sportLocked(sport)}
+                  onChange={(next) => setSport(sport, next)}
+                  accessibilityLabel={`Acompanhar ${name}`}
+                  compact
+                />
+                {on &&
+                  own.map((slug) => {
+                    const info = getCompetition(slug);
+                    const checked = followed.includes(slug);
+                    const value =
+                      info.sport === 'automobilismo'
+                        ? reminderKindsValue(info.name)
+                        : teamValue(slug, info.name);
+                    if (own.length > 1 || listsCompetitions) {
+                      return (
+                        <CompetitionRow
+                          key={slug}
                           label={info.name}
                           checked={checked}
                           locked={checked && competitionLocked(slug)}
                           onToggle={(next) =>
                             setCompetitionFollowed(slug, next)
                           }
+                          value={value}
                           testID={`follow-${slug}`}
-                          style={styles.competitionRow}
-                          labelVariant="rowTitle"
-                          dimUnchecked
                         />
-                      )}
-                      {checked && info.sport === 'automobilismo'
-                        ? renderReminderKinds(info.name)
-                        : checked
-                          ? renderTeamButton(slug, info.name)
-                          : null}
-                    </View>
-                  );
-                })}
-            </Card>
-          );
-        })}
+                      );
+                    }
+                    // One league is the sport (NBA, NFL): only its value.
+                    return checked && value ? (
+                      <ValueRow key={slug} label="Seu time" value={value} />
+                    ) : null;
+                  })}
+              </View>
+            );
+          })}
+        </Card>
 
         <SectionHeader title="Aparência" style={styles.sectionHeader} />
         <AppearancePicker />
@@ -306,31 +247,11 @@ const styles = StyleSheet.create({
   group: {
     marginHorizontal: spacing.lg,
   },
-  sportGroup: {
-    marginBottom: spacing.sm,
+  sports: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  competition: {
+  sportDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  competitionRow: {
-    marginLeft: INDENT,
-    minHeight: touchTarget,
-  },
-  linkRow: {
-    alignItems: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginLeft: INDENT,
-    minHeight: touchTarget,
-    paddingHorizontal: spacing.md,
-  },
-  linkText: {
-    flex: 1,
   },
 });
