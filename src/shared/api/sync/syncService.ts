@@ -6,6 +6,7 @@ import {
   saveSnapshot,
 } from '../database';
 import type { Match } from '../snapshot';
+import { setCompetitionCatalog } from '@/shared/config/competitions';
 import { getDayBounds } from '@/shared/lib/date';
 import { fingerprint } from '@/shared/lib/hash';
 import { logSync } from './syncLog';
@@ -124,6 +125,8 @@ export async function syncSnapshot(): Promise<SyncResult> {
   }
 
   await saveSnapshot(snapshot, { syncedAt, key, etag });
+  // New leagues and series of the file show up from here on.
+  setCompetitionCatalog(snapshot.competitions);
   logSync('snapshot saved', {
     generatedAt: snapshot.generatedAt,
     competitions: snapshot.competitions.map(({ slug, teams, matches }) => ({

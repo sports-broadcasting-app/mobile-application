@@ -11,10 +11,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CompetitionSlug, Sport } from '@/shared/api/snapshot';
 import { parseJson } from '@/shared/lib/json';
 import {
-  ALL_COMPETITIONS,
+  competitionSlugs,
   getCompetition,
   isCompetitionSlug,
   DEFAULT_COMPETITION,
+  useCompetitionList,
+  type CompetitionInfo,
 } from '@/shared/config/competitions';
 
 /** The Home filter: everything, one sport, or one competition. */
@@ -33,6 +35,11 @@ const KNOWN_BEFORE_1_5: CompetitionSlug[] = [
 ];
 
 interface CompetitionContextValue {
+  /**
+   * Every competition the app shows (built in, plus the published file's),
+   * in display order: a new one added to the collector shows up here.
+   */
+  competitions: CompetitionInfo[];
   /** The competitions the user follows, in display order. Never empty. */
   followed: CompetitionSlug[];
   isFollowed: (competition: CompetitionSlug) => boolean;
@@ -62,7 +69,8 @@ interface CompetitionContextValue {
 }
 
 const CompetitionContext = createContext<CompetitionContextValue>({
-  followed: ALL_COMPETITIONS,
+  competitions: [],
+  followed: competitionSlugs(),
   isFollowed: () => true,
   setFollowed: () => {},
   followedSports: [],
@@ -76,9 +84,22 @@ const CompetitionContext = createContext<CompetitionContextValue>({
   markAllKnown: () => {},
 });
 
-/** Keeps the app's order and drops slugs this version does not know. */
+/** Keeps the catalog's order and drops slugs it does not have (yet). */
 function normalize(list: unknown[]): CompetitionSlug[] {
-  return ALL_COMPETITIONS.filter((slug) => list.includes(slug));
+  return competitionSlugs().filter((slug) => list.includes(slug));
+}
+
+/**
+ * `stored` plus `added`, without repeats, in the catalog's order; slugs the
+ * catalog does not have (yet) are kept at the end.
+ */
+function union(
+  stored: CompetitionSlug[],
+  added: CompetitionSlug[],
+): CompetitionSlug[] {
+  const all = [...new Set([...stored, ...added])];
+  const shown = normalize(all);
+  return [...shown, ...all.filter((slug) => !shown.includes(slug))];
 }
 
 const sportOf = (slug: CompetitionSlug) => getCompetition(slug).sport;
@@ -87,11 +108,17 @@ function store(key: string, list: CompetitionSlug[]): void {
   AsyncStorage.setItem(key, JSON.stringify(list)).catch(() => {});
 }
 
+/**
+ * A stored list as it is: slugs the catalog does not have yet (a league
+ * from the file, before it is read back from SQLite) are kept, not dropped.
+ */
 function parseList(stored: string | null): CompetitionSlug[] | null {
   if (!stored) return null;
   try {
     const parsed = parseJson(stored);
-    return Array.isArray(parsed) ? normalize(parsed) : null;
+    return Array.isArray(parsed)
+      ? parsed.filter((slug): slug is string => typeof slug === 'string')
+      : null;
   } catch {
     return null;
   }
@@ -110,12 +137,12 @@ export function resolveNewCompetitions(
   known: CompetitionSlug[];
   news: CompetitionSlug[];
 } {
-  const sports = new Set(followed.map(sportOf));
-  const unseen = ALL_COMPETITIONS.filter((slug) => !known.includes(slug));
+  const sports = new Set(normalize(followed).map(sportOf));
+  const unseen = competitionSlugs().filter((slug) => !known.includes(slug));
   const joined = unseen.filter((slug) => sports.has(sportOf(slug)));
   return {
-    followed: normalize([...followed, ...joined]),
-    known: normalize([...known, ...joined]),
+    followed: union(followed, joined),
+    known: union(known, joined),
     news: unseen.filter((slug) => !joined.includes(slug)),
   };
 }
@@ -127,9 +154,12 @@ export function resolveNewCompetitions(
  * everything.
  */
 export function CompetitionProvider({ children }: { children: ReactNode }) {
-  const [followed, setFollowedState] =
-    useState<CompetitionSlug[]>(ALL_COMPETITIONS);
-  const [known, setKnown] = useState<CompetitionSlug[]>(ALL_COMPETITIONS);
+  // Re-renders when a new file brings (or drops) a competition.
+  const competitions = useCompetitionList();
+  // As stored: null is "everything" (installs from before the choice). Kept
+  // whole, so a competition not in the catalog yet is not lost.
+  const [stored, setStored] = useState<CompetitionSlug[] | null>(null);
+  const [known, setKnown] = useState<CompetitionSlug[] | null>(null);
   const [filter, setFilterState] = useState<CompetitionFilter>('todos');
   const [competition, setCompetitionState] =
     useState<CompetitionSlug>(DEFAULT_COMPETITION);
@@ -142,20 +172,37 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
       .then(([storedFollowed, storedKnown]) => {
         const list = parseList(storedFollowed);
         // Following everything (nothing stored) already covers new ones.
-        if (!list || list.length === 0) return;
-        const resolved = resolveNewCompetitions(
-          list,
-          parseList(storedKnown) ?? KNOWN_BEFORE_1_5,
-        );
-        setFollowedState(resolved.followed);
-        setKnown(resolved.known);
-        if (resolved.followed.length !== list.length) {
-          store(FOLLOWED_KEY, resolved.followed);
+        if (list && list.length > 0) {
+          setStored(list);
+          setKnown(parseList(storedKnown) ?? KNOWN_BEFORE_1_5);
         }
-        store(KNOWN_KEY, resolved.known);
       })
       .catch(() => {});
   }, []);
+
+  // Once the stored choice is read, and whenever the catalog grows: a
+  // competition never seen joins the followed list (its sport is followed)
+  // or becomes news.
+  useEffect(() => {
+    if (!stored || !known) return;
+    const resolved = resolveNewCompetitions(stored, known);
+    if (resolved.followed.length !== stored.length) {
+      setStored(resolved.followed);
+      store(FOLLOWED_KEY, resolved.followed);
+    }
+    if (resolved.known.length !== known.length) {
+      setKnown(resolved.known);
+      store(KNOWN_KEY, resolved.known);
+    }
+  }, [stored, known, competitions]);
+
+  const followed = useMemo(() => {
+    const shown = competitions.map((info) => info.slug);
+    if (!stored) return shown;
+    const list = shown.filter((slug) => stored.includes(slug));
+    // Never empty: a list of competitions all gone means everything.
+    return list.length > 0 ? list : shown;
+  }, [competitions, stored]);
 
   const followedIn = useCallback(
     (sport: Sport) => followed.filter((slug) => sportOf(slug) === sport),
@@ -182,8 +229,15 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
   const setFollowed = useCallback((next: CompetitionSlug[]) => {
     const list = normalize(next);
     if (list.length === 0) return;
-    setFollowedState(list);
+    setStored(list);
     store(FOLLOWED_KEY, list);
+    // What is followed has been seen. Following everything until now (nothing
+    // known stored) was seeing every competition shown.
+    setKnown((current) => {
+      const all = union(current ?? competitionSlugs(), list);
+      store(KNOWN_KEY, all);
+      return all;
+    });
   }, []);
 
   const isFollowed = useCallback(
@@ -211,15 +265,17 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
 
   const news = useMemo(
     () =>
-      ALL_COMPETITIONS.filter(
-        (slug) => !known.includes(slug) && !followed.includes(slug),
-      ),
-    [known, followed],
+      known
+        ? competitions
+            .map((info) => info.slug)
+            .filter((slug) => !known.includes(slug) && !followed.includes(slug))
+        : [],
+    [competitions, known, followed],
   );
 
   const answerNews = useCallback(
     (slug: CompetitionSlug, follow: boolean) => {
-      const nextKnown = normalize([...known, slug]);
+      const nextKnown = union(known ?? competitionSlugs(), [slug]);
       setKnown(nextKnown);
       store(KNOWN_KEY, nextKnown);
       if (follow) setFollowed([...followed, slug]);
@@ -228,9 +284,10 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
   );
 
   const markAllKnown = useCallback(() => {
-    setKnown(ALL_COMPETITIONS);
-    store(KNOWN_KEY, ALL_COMPETITIONS);
-  }, []);
+    const all = union(known ?? [], competitionSlugs());
+    setKnown(all);
+    store(KNOWN_KEY, all);
+  }, [known]);
 
   const followedSports = useMemo(
     () => [...new Set(followed.map(sportOf))],
@@ -239,6 +296,7 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
+      competitions,
       followed,
       isFollowed,
       setFollowed,
@@ -253,6 +311,7 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
       markAllKnown,
     }),
     [
+      competitions,
       followed,
       isFollowed,
       setFollowed,

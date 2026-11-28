@@ -57,6 +57,7 @@ jest.mock('@/shared/api/database', () => ({
   getGrandPrix: jest.fn(async () => []),
   getUpcomingSessions: jest.fn(async () => []),
   getStandings: jest.fn(async () => []),
+  getRankings: jest.fn(async () => []),
   getTeams: jest.fn(async () => []),
   getTransfers: jest.fn(async () => []),
   countTransfers: jest.fn(async () => 0),
@@ -425,6 +426,8 @@ describe('SettingsScreen', () => {
     // Even alone in their sport, the Brasileirão and F1 have their own row.
     expect(await screen.findByTestId('follow-serie-a')).toBeTruthy();
     expect(screen.getByTestId('follow-f1')).toBeTruthy();
+    expect(screen.getByText('Esporte a motor')).toBeTruthy();
+    expect(screen.queryByText('Automobilismo')).toBeNull();
     expect(screen.getByTestId('follow-masculina')).toBeTruthy();
     // Basketball and American football are one league: the sport row says it.
     expect(screen.queryByTestId('follow-nba')).toBeNull();

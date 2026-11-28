@@ -1,6 +1,8 @@
 import {
   countTransfers,
   deleteFavorite,
+  getCompetitionRecords,
+  getRankings,
   getFavorites,
   getLastSyncAt,
   getMatch,
@@ -16,6 +18,7 @@ import {
   saveSnapshot,
 } from './database';
 import {
+  buildF1Series,
   buildSnapshot,
   finishedMatch,
   homeTeam,
@@ -45,6 +48,49 @@ describe('database', () => {
     expect(await getMatch('100')).toEqual(scheduledMatch);
     expect(await getTeams('feminina')).toHaveLength(1);
     expect((await getTeams()).map((team) => team.id)).toEqual(['3', '1', '2']);
+  });
+
+  it('keeps what the file says of each competition, in its order', async () => {
+    const snapshot = buildSnapshot([scheduledMatch]);
+    const [men, women] = snapshot.competitions;
+    const rankings = [
+      {
+        id: 'pilotos',
+        title: 'Pilotos',
+        rows: [
+          { position: 1, name: 'Lando Norris', team: 'McLaren', points: 408 },
+        ],
+      },
+    ];
+    await saveSnapshot(
+      {
+        ...snapshot,
+        competitions: [
+          {
+            ...women!,
+            label: 'Superliga F',
+            cuts: [{ after: 8, label: 'Playoffs' }],
+          },
+          men!,
+          { ...buildF1Series(), slug: 'motogp', name: 'MotoGP', rankings },
+        ],
+      },
+      { syncedAt: 2000, key: 'k2000', etag: null },
+    );
+
+    expect(await getCompetitionRecords()).toEqual([
+      {
+        slug: 'feminina',
+        sport: 'volei',
+        name: women!.name,
+        label: 'Superliga F',
+        cuts: [{ after: 8, label: 'Playoffs' }],
+      },
+      { slug: 'masculina', sport: 'volei', name: men!.name },
+      { slug: 'motogp', sport: 'automobilismo', name: 'MotoGP', rankings },
+    ]);
+    expect(await getRankings('motogp')).toEqual(rankings);
+    expect(await getRankings('masculina')).toEqual([]);
   });
 
   it('orders standings by position', async () => {

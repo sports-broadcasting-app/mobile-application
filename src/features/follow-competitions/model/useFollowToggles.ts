@@ -1,10 +1,12 @@
 import { useCallback } from 'react';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { CompetitionSlug, Sport } from '@/shared/api/snapshot';
-import { COMPETITIONS, getCompetition } from '@/shared/config/competitions';
+import { getCompetition, listCompetitions } from '@/shared/config/competitions';
 
 export const competitionsOfSport = (sport: Sport): CompetitionSlug[] =>
-  COMPETITIONS.filter((info) => info.sport === sport).map((info) => info.slug);
+  listCompetitions()
+    .filter((info) => info.sport === sport)
+    .map((info) => info.slug);
 
 /**
  * Following by sport and by competition, for the sheet and the settings.

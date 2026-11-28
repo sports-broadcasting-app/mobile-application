@@ -62,6 +62,10 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 
 - Every icon is `Icon` (`src/shared/ui/Icon.tsx`) with a name from `ICON_PATHS`; no icon font, no `@expo/vector-icons`. A new icon is a Material Design Icons path added to `icons.ts`. Icons are decorative (hidden from screen readers): the text or label next to them must carry the meaning.
 
+## Motorsport standings (PR #61)
+
+- `RankingsList`: the clubs' table look for drivers and teams (position `caption` secondary 26 wide, name `body` with the team as `caption` secondary under it, `V` `caption` secondary 30, `PTS` `labelStrong` 42, rows `minHeight` 44), `SegmentedChips` per table when there are several, header tap shows the legend on `surfaceAlt`. All text `capped`.
+
 ## Report
 
 Group findings by severity — **Must fix** (broken in dark mode, unreadable contrast, untappable, inaccessible), **Should fix** (token or building block not used), **Nit**. For each: `file:line`, what is wrong, and the token or component to use. End with a one-line verdict. If nothing is wrong, say so plainly.

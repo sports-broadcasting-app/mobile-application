@@ -63,6 +63,29 @@ export const OLD_BUILDS: OldBuild[] = [
     file: 'onde-passa.json',
     reads: version2(['masculina', 'feminina', 'serie-a', 'nfl', 'nba']),
   },
+  {
+    // `isSnapshot`, then `withSeries` and `keepKnownCompetitions` by slug:
+    // every series needs a list of sessions; a known slug must remain.
+    builds: '1.5',
+    file: 'onde-passa.json',
+    reads: (data) => {
+      const { version, competitions, series } = asObject(data);
+      const all = [...asList(competitions), ...asList(series)];
+      return (
+        version === 2 &&
+        Array.isArray(competitions) &&
+        competitions.every(hasTeamsAndMatches) &&
+        (series === undefined ||
+          (Array.isArray(series) &&
+            series.every((s) => Array.isArray(asObject(s).sessions)))) &&
+        all.some((c) =>
+          ['masculina', 'feminina', 'serie-a', 'nfl', 'nba', 'f1'].includes(
+            String(asObject(c).slug),
+          ),
+        )
+      );
+    },
+  },
 ];
 
 /** Throws when a build out there would reject what this run is about to publish. */

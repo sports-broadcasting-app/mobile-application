@@ -9,7 +9,8 @@ import {
   ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
-import { getSyncState } from '../database';
+import { getCompetitionRecords, getSyncState } from '../database';
+import { setCompetitionCatalog } from '@/shared/config/competitions';
 import { shouldSync, syncSnapshot } from './syncService';
 
 /** How often an open app asks shouldSync whether to download again. */
@@ -86,6 +87,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const { lastSyncAt: stored, snapshotKey } = await getSyncState();
+        // Before any screen: the competitions of the saved file (a league
+        // added to the collector) are shown along with the built-in ones.
+        if (stored !== null)
+          setCompetitionCatalog(await getCompetitionRecords());
         lastSyncRef.current = stored;
         setLastSyncAt(stored);
         // Data saved before snapshot keys existed: its sync time stands in.

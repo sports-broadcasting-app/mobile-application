@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { collectSerieA } from './brasileirao/collect';
+import { collectFootballLeague } from './football/collect';
+import { FOOTBALL_LEAGUES, type FootballLeague } from './football/leagues';
 import { fixturesIO, type SourceIO } from './source';
 
 const NOW = Date.parse('2026-11-12T20:00:00-03:00');
@@ -28,7 +29,7 @@ function memoryIO(files: Record<string, string>) {
 
 const tablePage = `<script>
   const contentResource = { tUUID: "d1a37fa4-e948-43a6-ba53-ab24ab3a45b1" }
-  const fase = {"slug":"fase-unica-campeonato-brasileiro-2026"};
+  const fase = {"slug":"fase-unica-campeonato-brasileiro-2026","tipo":{"descricao":"Pontos Corridos"}};
   const classificacao = {"rodada":{"atual":35,"ultima":38}};
 </script>`;
 
@@ -64,23 +65,35 @@ const round35 = JSON.stringify([
   },
 ]);
 
+/** The pages of one league, under its own fixture names. */
+const leaguePages = (slug: string, page = tablePage) => ({
+  [`${slug}-tabela.html`]: page,
+  [`${slug}-classificacao.json`]: JSON.stringify({
+    classificacao: [
+      team(2305, 'Mirassol', 'MIR', 1),
+      team(282, 'Atlético-MG', 'CAM', 2),
+    ],
+  }),
+  [`${slug}-rodada-35.json`]: round35,
+  [`${slug}-jogo-346365.html`]:
+    '<script>"liveWatchSources":[{"name":"Premiere"}]</script>',
+});
+
+const SERIE_A: FootballLeague = FOOTBALL_LEAGUES[0]!;
+
 describe('collectors over a SourceIO', () => {
   it('builds the Brasileirão from its pages, asking each by name', async () => {
-    const { io, asked } = memoryIO({
-      'serie-a-tabela.html': tablePage,
-      'serie-a-classificacao.json': JSON.stringify({
-        classificacao: [
-          team(2305, 'Mirassol', 'MIR', 1),
-          team(282, 'Atlético-MG', 'CAM', 2),
-        ],
-      }),
-      'serie-a-rodada-35.json': round35,
-      'serie-a-jogo-346365.html':
-        '<script>"liveWatchSources":[{"name":"Premiere"}]</script>',
+    const { io, asked } = memoryIO(leaguePages('serie-a'));
+
+    const competition = await collectFootballLeague(SERIE_A, io, NOW);
+
+    expect(competition).toMatchObject({
+      slug: 'serie-a',
+      sport: 'futebol',
+      name: 'Brasileirão Série A',
+      label: 'Brasileirão',
+      cuts: [{ after: 16, label: 'Rebaixamento', below: true }],
     });
-
-    const competition = await collectSerieA(io, NOW);
-
     expect(competition.teams.map((t) => t.code)).toEqual(['MIR', 'CAM']);
     expect(competition.matches).toHaveLength(1);
     expect(competition.matches[0]).toMatchObject({
@@ -94,6 +107,32 @@ describe('collectors over a SourceIO', () => {
       38,
     );
     expect(asked).toContain('serie-a-jogo-346365.html');
+  });
+
+  it('collects any league of the list the same way', async () => {
+    const serieB: FootballLeague = {
+      slug: 'serie-b',
+      name: 'Brasileirão Série B',
+      label: 'Série B',
+      pageUrl: 'https://ge.globo.com/futebol/brasileirao-serie-b/',
+      cuts: [{ after: 4, label: 'Acesso' }],
+    };
+    const { io, asked } = memoryIO(leaguePages('serie-b'));
+
+    const competition = await collectFootballLeague(serieB, io, NOW);
+
+    expect(competition).toMatchObject({ slug: 'serie-b', label: 'Série B' });
+    expect(competition.matches[0]?.competition).toBe('serie-b');
+    expect(asked.every((f) => f.startsWith('serie-b-'))).toBe(true);
+  });
+
+  it('refuses a league whose ge phase is not round-robin', async () => {
+    const cup = tablePage.replace('Pontos Corridos', 'Mata-mata');
+    const { io } = memoryIO(leaguePages('serie-a', cup));
+
+    await expect(collectFootballLeague(SERIE_A, io, NOW)).rejects.toThrow(
+      /not round-robin/,
+    );
   });
 });
 

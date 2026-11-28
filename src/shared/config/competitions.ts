@@ -1,4 +1,12 @@
-import { CompetitionSlug, Sport, Standing } from '@/shared/api/snapshot';
+import { useSyncExternalStore } from 'react';
+import type {
+  CompetitionSlug,
+  Sport,
+  Standing,
+  StandingsCut,
+} from '@/shared/api/snapshot';
+
+export type { StandingsCut };
 
 export interface CompetitionInfo {
   slug: CompetitionSlug;
@@ -7,45 +15,63 @@ export interface CompetitionInfo {
   name: string;
   /** Short name, for filter chips and match cards. */
   label: string;
+  /** Lines across the standings (playoffs, relegation), inside each group. */
+  cuts: StandingsCut[];
 }
 
-/** Every competition the app knows, in display order. */
-export const COMPETITIONS: CompetitionInfo[] = [
+/**
+ * The competitions this build ships with, in display order: what the app
+ * shows before (or without) the published file naming them.
+ */
+export const BUILT_IN_COMPETITIONS: CompetitionInfo[] = [
   {
     slug: 'masculina',
     sport: 'volei',
     name: 'Superliga Masculina',
     label: 'Superliga M',
+    // 12 teams; the top 8 play the quarterfinals.
+    cuts: [{ after: 8, label: 'Playoffs' }],
   },
   {
     slug: 'feminina',
     sport: 'volei',
     name: 'Superliga Feminina',
     label: 'Superliga F',
+    cuts: [{ after: 8, label: 'Playoffs' }],
   },
   {
     slug: 'serie-a',
     sport: 'futebol',
     name: 'Brasileirão Série A',
     label: 'Brasileirão',
+    // 20 teams; the last 4 go down.
+    cuts: [{ after: 16, label: 'Rebaixamento', below: true }],
   },
   {
     slug: 'nfl',
     sport: 'futebol-americano',
     name: 'NFL',
     label: 'NFL',
+    // Divisions: the playoff picture is per conference, not shown here.
+    cuts: [],
   },
   {
     slug: 'nba',
     sport: 'basquete',
     name: 'NBA',
     label: 'NBA',
+    // Per conference: 1–6 straight to the playoffs, 7–10 in the play-in.
+    cuts: [
+      { after: 6, label: 'Playoffs' },
+      { after: 10, label: 'Play-in' },
+    ],
   },
   {
     slug: 'f1',
     sport: 'automobilismo',
     name: 'Fórmula 1',
     label: 'F1',
+    cuts: [],
   },
 ];
 
@@ -61,10 +87,15 @@ export interface SportInfo {
   listsCompetitions: boolean;
 }
 
-/** Sport names, in the order the pickers group them. Icons: SportIcon. */
+/**
+ * Sport names, in the order the pickers group them (alphabetical). Icons:
+ * SportIcon. The id `automobilismo` stays as published (build 1.5 reads
+ * it); only the name says "Esporte a motor", the umbrella of F1 and the
+ * series to come (MotoGP, WEC).
+ */
 export const SPORTS: SportInfo[] = [
-  { sport: 'automobilismo', name: 'Automobilismo', listsCompetitions: true },
   { sport: 'basquete', name: 'Basquete', listsCompetitions: false },
+  { sport: 'automobilismo', name: 'Esporte a motor', listsCompetitions: true },
   { sport: 'futebol', name: 'Futebol', listsCompetitions: true },
   {
     sport: 'futebol-americano',
@@ -80,30 +111,129 @@ export function getSport(sport: Sport): SportInfo {
   return info;
 }
 
+/** A sport this build can show (icon, table columns). */
+export function isSport(value: unknown): value is Sport {
+  return SPORTS.some((entry) => entry.sport === value);
+}
+
 /** First in display order: the pick before any is made. */
 export const DEFAULT_COMPETITION: CompetitionSlug = 'masculina';
 
-export const ALL_COMPETITIONS: CompetitionSlug[] = COMPETITIONS.map(
-  (info) => info.slug,
-);
+/**
+ * What the published file says of a competition, as the catalog takes it
+ * (a `CompetitionData`, or the record saved of one).
+ */
+export interface CatalogEntry {
+  slug: CompetitionSlug;
+  /** Text: a sport this build does not know is not shown. */
+  sport: string;
+  name: string;
+  label?: string | undefined;
+  cuts?: StandingsCut[] | undefined;
+}
 
-const BY_SLUG = new Map(COMPETITIONS.map((info) => [info.slug, info]));
+/**
+ * Whether the file's competition can be shown: a sport this build knows,
+ * and a slug that cannot be taken for a Home filter ("todos", a sport).
+ */
+export function isShowable<T extends CatalogEntry>(
+  entry: T,
+): entry is T & { sport: Sport } {
+  return (
+    isSport(entry.sport) &&
+    entry.slug.trim() !== '' &&
+    entry.slug !== 'todos' &&
+    !isSport(entry.slug) &&
+    entry.name.trim() !== ''
+  );
+}
+
+/**
+ * The competitions to show: the built-in ones in their order, with what the
+ * file says of them (name, short name, lines), then the file's others of a
+ * known sport, in the file's order. A built-in one keeps its sport. With no
+ * file yet (or none saved), the built-in list.
+ */
+export function toCatalog(entries: CatalogEntry[]): CompetitionInfo[] {
+  const fromFile = new Map(
+    entries.filter(isShowable).map((entry) => [entry.slug, entry]),
+  );
+  const merge = (base: CompetitionInfo): CompetitionInfo => {
+    const entry = fromFile.get(base.slug);
+    if (!entry) return base;
+    return {
+      ...base,
+      name: entry.name,
+      label: entry.label?.trim() || base.label,
+      cuts: entry.cuts ?? base.cuts,
+    };
+  };
+  const builtIn = new Set(BUILT_IN_COMPETITIONS.map((info) => info.slug));
+  const added = [...fromFile.values()]
+    .filter((entry) => !builtIn.has(entry.slug))
+    .map((entry): CompetitionInfo => ({
+      slug: entry.slug,
+      sport: entry.sport,
+      name: entry.name,
+      label: entry.label?.trim() || entry.name,
+      cuts: entry.cuts ?? [],
+    }));
+  return [...BUILT_IN_COMPETITIONS.map(merge), ...added];
+}
+
+// The catalog in use: set from SQLite at start and from each saved file.
+let catalog: CompetitionInfo[] = BUILT_IN_COMPETITIONS;
+let bySlug = new Map(catalog.map((info) => [info.slug, info]));
+const listeners = new Set<() => void>();
+
+/** Replaces the catalog with what the file says (see `toCatalog`). */
+export function setCompetitionCatalog(entries: CatalogEntry[]): void {
+  const next = toCatalog(entries);
+  if (JSON.stringify(next) === JSON.stringify(catalog)) return;
+  catalog = next;
+  bySlug = new Map(catalog.map((info) => [info.slug, info]));
+  listeners.forEach((listener) => listener());
+}
+
+export function subscribeCompetitions(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Every competition shown, in display order. */
+export function listCompetitions(): CompetitionInfo[] {
+  return catalog;
+}
+
+/** The catalog, kept up to date: re-renders when a new file changes it. */
+export function useCompetitionList(): CompetitionInfo[] {
+  return useSyncExternalStore(subscribeCompetitions, listCompetitions);
+}
+
+/** Every competition slug, in display order. */
+export function competitionSlugs(): CompetitionSlug[] {
+  return catalog.map((info) => info.slug);
+}
 
 export function isCompetitionSlug(value: unknown): value is CompetitionSlug {
-  return COMPETITIONS.some((info) => info.slug === value);
+  return typeof value === 'string' && bySlug.has(value);
 }
 
 export function getCompetition(slug: CompetitionSlug): CompetitionInfo {
-  const info = BY_SLUG.get(slug);
+  const info = bySlug.get(slug);
   if (!info) throw new Error(`Unknown competition: ${slug}`);
   return info;
 }
 
 /** Chip options for the competition filters. */
-export const COMPETITION_OPTIONS = COMPETITIONS.map(({ slug, label }) => ({
-  value: slug,
-  label,
-}));
+export function competitionOptions(): {
+  value: CompetitionSlug;
+  label: string;
+}[] {
+  return catalog.map(({ slug, label }) => ({ value: slug, label }));
+}
 
 export interface StandingsColumn {
   code: string;
@@ -145,7 +275,8 @@ export const STANDINGS_COLUMNS: Record<Sport, StandingsColumn[]> = {
       value: (s) => s.scoredFor - s.scoredAgainst,
     },
   ],
-  // Formula 1 has no standings source yet (see CLAUDE.md): no table.
+  // Motorsport has drivers and teams, not clubs: RankingsList, from
+  // `rankings`.
   automobilismo: [],
   // The league's own table: no draws, ranked by winning percentage. Season
   // points run into four digits, too wide for the columns, so only the
@@ -262,31 +393,4 @@ export const STANDINGS_TABLE: Record<Sport, StandingsTableColumn[]> = {
       wide: true,
     },
   ],
-};
-
-/**
- * A line across the table after a position (inside each group): who goes to
- * the playoffs, who goes down. Only rules that hold every season.
- */
-export interface StandingsCut {
-  after: number;
-  label: string;
-  /** The line marks those below it (relegation), not those above. */
-  below?: boolean;
-}
-
-export const STANDINGS_CUTS: Record<CompetitionSlug, StandingsCut[]> = {
-  // 12 teams; the top 8 play the quarterfinals.
-  masculina: [{ after: 8, label: 'Playoffs' }],
-  feminina: [{ after: 8, label: 'Playoffs' }],
-  // 20 teams; the last 4 go down.
-  'serie-a': [{ after: 16, label: 'Rebaixamento', below: true }],
-  // Per conference: 1–6 straight to the playoffs, 7–10 in the play-in.
-  nba: [
-    { after: 6, label: 'Playoffs' },
-    { after: 10, label: 'Play-in' },
-  ],
-  // Divisions: the playoff picture is per conference, not shown here.
-  nfl: [],
-  f1: [],
 };

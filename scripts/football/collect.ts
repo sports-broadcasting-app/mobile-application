@@ -13,10 +13,7 @@ import {
   parseTablePage,
   type RoundMatch,
 } from './parseGe.ts';
-
-const SLUG = 'serie-a';
-const NAME = 'Brasileirão Série A';
-const PAGE_URL = 'https://ge.globo.com/futebol/brasileirao-serie-a/';
+import type { FootballLeague } from './leagues.ts';
 /** The public service behind the ge championship page. */
 const TABLE_URL = 'https://api.globoesporte.globo.com/tabela';
 /** Broadcasters are only announced close to the match. */
@@ -49,23 +46,23 @@ function reusableEvents(
   return reusable;
 }
 
-function matchPageFile(id: string): string {
-  return `${SLUG}-jogo-${id}.html`;
-}
-
 /**
- * Brasileirão Série A from ge: the championship page names the table, the
- * table service gives standings and rounds, and each match page lists the
- * broadcasters and the live feed (goals, red cards). Offline, reads
- * `serie-a-tabela.html`, `serie-a-classificacao.json`,
- * `serie-a-rodada-{n}.json` and the optional `serie-a-jogo-{id}.html`.
+ * A football league from ge (`FOOTBALL_LEAGUES`): the championship page
+ * names the table, the table service gives standings and rounds, and each
+ * match page lists the broadcasters and the live feed (goals, red cards).
+ * Throws when ge's phase is not round-robin ("Pontos Corridos",
+ * `parseTablePage`), so a cup, or a league in its knockout stage, is left
+ * out (or kept as published) instead of published half right. Offline,
+ * reads `{slug}-tabela.html`, `{slug}-classificacao.json`,
+ * `{slug}-rodada-{n}.json` and the optional `{slug}-jogo-{id}.html`.
  * `previous` (the published competition) lends the events of finished
  * matches, so their pages are read once. With `live` (and `previous`), only
  * the rounds with a game in its window are asked and only those games' pages
  * read; every other round, and the broadcasters already found, come from
  * `previous`.
  */
-export async function collectSerieA(
+export async function collectFootballLeague(
+  league: FootballLeague,
   io: SourceIO,
   now = Date.now(),
   previous?: CompetitionData,
@@ -78,13 +75,15 @@ export async function collectSerieA(
       .filter((m) => inLiveWindow(m, 'futebol', now))
       .map((m) => m.round),
   );
-  const pageHtml = await io.get(PAGE_URL, `${SLUG}-tabela.html`);
+  const { slug, name, label, pageUrl, cuts } = league;
+  const matchPageFile = (id: string) => `${slug}-jogo-${id}.html`;
+  const pageHtml = await io.get(pageUrl, `${slug}-tabela.html`);
   const page = parseTablePage(pageHtml);
   const phaseUrl = `${TABLE_URL}/${page.tableId}/fase/${page.phaseSlug}`;
 
   const standingsJson = await io.get(
     `${phaseUrl}/classificacao/`,
-    `${SLUG}-classificacao.json`,
+    `${slug}-classificacao.json`,
   );
   const { teams, standings } = parseStandings(standingsJson);
   const knownTeams = new Map(teams.map((team) => [team.id, team]));
@@ -101,10 +100,10 @@ export async function collectSerieA(
     }
     const json = await io.find(
       `${phaseUrl}/rodada/${round}/jogos/`,
-      `${SLUG}-rodada-${round}.json`,
+      `${slug}-rodada-${round}.json`,
     );
     if (json === null) continue;
-    const parsed = parseRound(json, round, SLUG, now);
+    const parsed = parseRound(json, round, slug, now);
     if (liveRun) {
       // Broadcasters of games outside the window are not read again.
       for (const { match } of parsed.matches) {
@@ -177,12 +176,12 @@ export async function collectSerieA(
       match.events = parsed;
     } else if (parsed) {
       console.log(
-        `Brasileirão: events of match ${match.id} do not add up to ${match.homeScore}x${match.awayScore}, left out`,
+        `${label}: events of match ${match.id} do not add up to ${match.homeScore}x${match.awayScore}, left out`,
       );
     }
   }
   console.log(
-    `Brasileirão: ${eventPages} match pages read for events, ${keptEvents} kept`,
+    `${label}: ${eventPages} match pages read for events, ${keptEvents} kept`,
   );
 
   const matches = rounds
@@ -191,10 +190,12 @@ export async function collectSerieA(
   const season = page.editionName.match(/\d{4}/)?.[0] ?? String(now);
 
   return {
-    slug: SLUG,
+    slug,
     sport: 'futebol',
-    name: NAME,
+    name,
+    label,
     season,
+    cuts,
     teams: [...knownTeams.values()],
     matches,
     standings,

@@ -13,7 +13,7 @@ import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { CompetitionSlug, Sport } from '@/shared/api/snapshot';
-import { COMPETITIONS, SPORTS } from '@/shared/config/competitions';
+import { listCompetitions, SPORTS } from '@/shared/config/competitions';
 import {
   iconSize,
   radius,
@@ -26,7 +26,7 @@ interface OnboardingScreenProps {
 }
 
 const competitionsOf = (sport: Sport) =>
-  COMPETITIONS.filter((info) => info.sport === sport);
+  listCompetitions().filter((info) => info.sport === sport);
 
 /** "Superliga Masculina e Superliga Feminina": a sport's competitions. */
 function listNames(sport: Sport): string {
@@ -73,9 +73,9 @@ export default function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
   };
 
   const chosen = SPORTS.filter(({ sport }) => sports.includes(sport));
-  const fromSports = COMPETITIONS.filter((info) =>
-    sports.includes(info.sport),
-  ).map((info) => info.slug);
+  const fromSports = listCompetitions()
+    .filter((info) => sports.includes(info.sport))
+    .map((info) => info.slug);
   const needsStep2 = chosen.some(
     ({ sport }) => competitionsOf(sport).length > 1,
   );

@@ -5,6 +5,7 @@ import type {
 import { brasiliaDate } from '../broadcasts.ts';
 import { inLiveWindow } from '../schedule.ts';
 import { parseAgenda } from './parseGe.ts';
+import type { MotorSeries } from './series.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -20,9 +21,9 @@ const OVER_AFTER_MS = 6 * HOUR_MS;
 /** Sessions older than this leave the file. */
 const KEEP_FOR_MS = 400 * DAY_MS;
 
-export interface F1Options {
+export interface MotorOptions {
   now: number;
-  /** The Formula 1 entry of the published file. */
+  /** The series' entry in the published file. */
   previous: CompetitionData | undefined;
   /** Live run: only the dates with a session in its window. */
   live: boolean;
@@ -72,16 +73,16 @@ function seasonOf(sessions: RaceSession[], now: number): string {
 }
 
 /**
- * Formula 1 from the ge agenda. Dates asked replace what was published for
- * them (a session ge moved or dropped goes away); every other session is
- * kept from the published file, so the season builds up run after run.
+ * A motorsport series from the ge agenda (Formula 1 today). Dates asked
+ * replace what was published for them (a session ge moved or dropped goes
+ * away); every other session is kept from the published file, so the
+ * season builds up run after run. The agenda has no results or standings:
+ * `rankings` stays out until a source for them is added.
  */
-export async function collectF1({
-  now,
-  previous,
-  live,
-  fetchAgenda,
-}: F1Options): Promise<CompetitionData> {
+export async function collectMotorSeries(
+  series: MotorSeries,
+  { now, previous, live, fetchAgenda }: MotorOptions,
+): Promise<CompetitionData> {
   const dates = datesToAsk(now, previous, live);
   const fetched = new Map<string, RaceSession>();
   const answered = new Set<string>();
@@ -89,7 +90,7 @@ export async function collectF1({
     const json = await fetchAgenda(date);
     if (json === null) continue;
     answered.add(date);
-    for (const session of parseAgenda(json, 'f1')) {
+    for (const session of parseAgenda(json, series.slug, series.modality)) {
       fetched.set(session.id, session);
     }
   }
@@ -101,7 +102,7 @@ export async function collectF1({
   ).length;
   if (fetched.size === 0 && expected > 0) {
     throw new Error(
-      `F1: no session in the ge agenda for dates that had ${expected}`,
+      `${series.label}: no session in the ge agenda for dates that had ${expected}`,
     );
   }
 
@@ -125,13 +126,14 @@ export async function collectF1({
       a.id.localeCompare(b.id),
   );
   console.log(
-    `F1: ${dates.length} dates asked, ${fetched.size} sessions fetched, ${kept.length} kept`,
+    `${series.label}: ${dates.length} dates asked, ${fetched.size} sessions fetched, ${kept.length} kept`,
   );
 
   return {
-    slug: 'f1',
+    slug: series.slug,
     sport: 'automobilismo',
-    name: 'Fórmula 1',
+    name: series.name,
+    label: series.label,
     season: seasonOf(sessions, now),
     teams: [],
     matches: [],
