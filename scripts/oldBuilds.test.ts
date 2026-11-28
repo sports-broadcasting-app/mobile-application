@@ -58,6 +58,50 @@ describe('builds already released', () => {
     ).toThrow(/1\.3 to 1\.4/);
   });
 
+  it('take a league and a series they do not know, with the new fields', () => {
+    const snapshot = published();
+    const [league] = snapshot.competitions;
+    const [f1] = snapshot.series ?? [];
+    const grown = {
+      ...snapshot,
+      competitions: [
+        ...snapshot.competitions,
+        {
+          ...league!,
+          slug: 'serie-b',
+          label: 'Série B',
+          cuts: [{ after: 4, label: 'Acesso' }],
+        },
+      ],
+      series: [
+        ...(snapshot.series ?? []),
+        {
+          ...f1!,
+          slug: 'motogp',
+          rankings: [{ id: 'pilotos', title: 'Pilotos', rows: [] }],
+        },
+      ],
+    };
+    expect(() =>
+      assertOldBuildsRead({
+        'onde-passa.json': grown,
+        'superliga.json': toLegacySnapshot(snapshot),
+      }),
+    ).not.toThrow();
+  });
+
+  it('would reject, in 1.5, a series without sessions', () => {
+    const snapshot = published();
+    const [f1] = snapshot.series ?? [];
+    const { sessions: _sessions, ...withoutSessions } = f1!;
+    expect(() =>
+      assertOldBuildsRead({
+        'onde-passa.json': { ...snapshot, series: [withoutSessions] },
+        'superliga.json': toLegacySnapshot(snapshot),
+      }),
+    ).toThrow(/1\.5/);
+  });
+
   it('keeps the first release on exactly the two Superligas', () => {
     const legacy = toLegacySnapshot(published());
     const [first] = OLD_BUILDS;

@@ -5,12 +5,15 @@ import {
   isStanding,
   isTeam,
   isTransfer,
+  toCompetitionRecord,
+  type CompetitionRecord,
 } from '@/shared/lib/guards';
 import { parseJson } from '@/shared/lib/json';
 import {
   CompetitionSlug,
   Match,
   RaceSession,
+  Ranking,
   SessionKind,
   Standing,
   Snapshot,
@@ -27,12 +30,17 @@ const ETAG_KEY = 'etag';
 const SYNC_KEYS = [LAST_SYNC_KEY, SNAPSHOT_KEY, ETAG_KEY] as const;
 const SCHEMA_KEY = 'schemaVersion';
 /** Bump when the stored payloads change shape; favorites are always kept. */
-const SCHEMA_VERSION = '4';
+const SCHEMA_VERSION = '5';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 /** Tables rebuilt from each snapshot; their columns follow SCHEMA_VERSION. */
 const DATA_TABLES = `
+  CREATE TABLE IF NOT EXISTS competitions (
+    slug TEXT PRIMARY KEY,
+    sortOrder INTEGER NOT NULL,
+    payload TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS teams (
     id TEXT PRIMARY KEY,
     competition TEXT NOT NULL,
@@ -99,6 +107,7 @@ async function openDb(): Promise<SQLite.SQLiteDatabase> {
       DROP TABLE IF EXISTS standings;
       DROP TABLE IF EXISTS transfers;
       DROP TABLE IF EXISTS sessions;
+      DROP TABLE IF EXISTS competitions;
       DELETE FROM meta;
     `);
     await db.runAsync('INSERT INTO meta (key, value) VALUES (?, ?)', [
@@ -247,7 +256,24 @@ export async function saveSnapshot(
       DELETE FROM standings;
       DELETE FROM transfers;
       DELETE FROM sessions;
+      DELETE FROM competitions;
     `);
+
+    // What the app shows of each competition besides its games: the names,
+    // the lines across the table, the motorsport tables. A league added to
+    // the collector reaches the app through these rows (see toCatalog).
+    await insertRows(
+      db,
+      'competitions',
+      ['slug', 'sortOrder', 'payload'],
+      competitions.map(
+        ({ slug, sport, name, label, cuts, rankings }, index) => [
+          slug,
+          index,
+          JSON.stringify({ slug, sport, name, label, cuts, rankings }),
+        ],
+      ),
+    );
 
     await insertRows(
       db,
@@ -503,6 +529,29 @@ export async function getTeams(competition?: CompetitionSlug): Promise<Team[]> {
     isTeam,
   );
   return teams.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The competitions of the saved file, in its order. */
+export async function getCompetitionRecords(): Promise<CompetitionRecord[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ payload: string }>(
+    'SELECT payload FROM competitions ORDER BY sortOrder ASC',
+  );
+  return rows
+    .map((row) => toCompetitionRecord(parseJson(row.payload)))
+    .filter((record): record is CompetitionRecord => record !== null);
+}
+
+/** A motorsport series' standings tables (drivers, teams…), or none. */
+export async function getRankings(
+  competition: CompetitionSlug,
+): Promise<Ranking[]> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ payload: string }>(
+    'SELECT payload FROM competitions WHERE slug = ?',
+    [competition],
+  );
+  return (row && toCompetitionRecord(parseJson(row.payload))?.rankings) || [];
 }
 
 export async function getStandings(

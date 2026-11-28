@@ -89,10 +89,21 @@ describe('parseGe', () => {
     expect(parseTablePage(tablePage)).toEqual({
       tableId: 'd1a37fa4-e948-43a6-ba53-ab24ab3a45b1',
       phaseSlug: 'fase-unica-campeonato-brasileiro-2026',
+      phaseType: 'Pontos Corridos',
       editionName: 'Campeonato Brasileiro 2026',
       currentRound: 35,
       lastRound: 38,
     });
+  });
+
+  it('refuses a phase that is not round-robin, as the Série B playoff', () => {
+    const playoff = tablePage.replace(
+      '"slug":"fase-unica-campeonato-brasileiro-2026","tipo":{"descricao":"Pontos Corridos"}',
+      '"slug":"playoff-de-acesso-2026","tipo":{"descricao":"Mata Mata","tipo_id":"2"}',
+    );
+    expect(() => parseTablePage(playoff)).toThrow(
+      'ge phase "Mata Mata" (playoff-de-acesso-2026) is not round-robin',
+    );
   });
 
   it('refuses a page without the table ids', () => {

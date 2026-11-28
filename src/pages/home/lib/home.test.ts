@@ -11,6 +11,7 @@ import {
 } from './home';
 import type { CompetitionSlug, Sport } from '@/shared/api/snapshot';
 import { footballMatch, raceSessions, scheduledMatch } from '@/test/fixtures';
+import { setCompetitionCatalog } from '@/shared/config/competitions';
 
 const ALL: CompetitionSlug[] = ['masculina', 'feminina', 'serie-a', 'f1'];
 const BY_SPORT: Partial<Record<Sport, CompetitionSlug[]>> = {
@@ -86,6 +87,40 @@ describe('Jogos rules', () => {
     expect(chipRow('feminina', sports, followedIn).pick('feminina')).toBe(
       'volei',
     );
+  });
+
+  it('splits football like volleyball once it has a second league', () => {
+    setCompetitionCatalog([
+      {
+        slug: 'premier-league',
+        sport: 'futebol',
+        name: 'Premier League',
+        label: 'Premier League',
+      },
+    ]);
+    const football = (sport: Sport) =>
+      sport === 'futebol' ? ['serie-a', 'premier-league'] : followedIn(sport);
+    const sports: Sport[] = ['futebol', 'volei'];
+
+    const top = chipRow('todos', sports, football);
+    expect(top.options.map((o) => o.label)).toEqual([
+      'Todos',
+      'Futebol',
+      'Vôlei',
+    ]);
+
+    const futebol = chipRow('futebol', sports, football);
+    expect(futebol.split).toBe(true);
+    expect(futebol.options.map((o) => o.label)).toEqual([
+      'Brasileirão',
+      'Premier League',
+    ]);
+    expect(homeTitle('futebol')).toBe('Futebol');
+    expect(homeTitle('premier-league')).toBe('Premier League');
+    expect(
+      chipRow('premier-league', sports, football).pick('premier-league'),
+    ).toBe('futebol');
+    setCompetitionCatalog([]);
   });
 
   it('names the screen and the next list', () => {

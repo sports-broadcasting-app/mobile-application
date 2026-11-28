@@ -3,10 +3,7 @@ import {
   resolveTransfers,
   toTransferFile,
 } from '../../../../scripts/superliga/transfers.ts';
-import {
-  ALL_COMPETITIONS,
-  isCompetitionSlug,
-} from '@/shared/config/competitions';
+import { isShowable, SPORTS } from '@/shared/config/competitions';
 import { fingerprint } from '@/shared/lib/hash';
 import { DATA_URL } from '@/shared/config/config';
 import { Snapshot } from '../snapshot';
@@ -33,13 +30,13 @@ export function withSeries(snapshot: Snapshot): Snapshot {
 }
 
 /**
- * Keeps the competitions this app version knows, so a sport added to the
- * file later never breaks an older install. At least one must remain.
+ * Keeps the competitions of a sport this app version knows: a new league or
+ * series is shown straight away, while a new sport (no icon, no table yet)
+ * waits for the app update and never breaks this install. At least one must
+ * remain.
  */
 export function keepKnownCompetitions(snapshot: Snapshot): Snapshot {
-  snapshot.competitions = snapshot.competitions.filter((competition) =>
-    isCompetitionSlug(competition.slug),
-  );
+  snapshot.competitions = snapshot.competitions.filter(isShowable);
   if (snapshot.competitions.length === 0) {
     throw new Error('Dados inválidos');
   }
@@ -82,7 +79,7 @@ let revision: string | null = null;
  */
 export function transformRevision(): string {
   revision ??= fingerprint(
-    JSON.stringify([ALL_COMPETITIONS, bundledTransfers]),
+    JSON.stringify([SPORTS.map((s) => s.sport), 'catalog', bundledTransfers]),
   );
   return revision;
 }

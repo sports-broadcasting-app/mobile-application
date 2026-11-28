@@ -1,5 +1,6 @@
-import { collectF1, datesToAsk } from './collect';
+import { collectMotorSeries, datesToAsk } from './collect';
 import { parseAgenda, toGrandPrix, toGrandPrixId, toKind } from './parseGe';
+import { MOTOR_SERIES, type MotorSeries } from './series';
 import { toPublished } from '../fallback';
 import { assertValidCompetition, assertValidSnapshot } from '../validate';
 import type {
@@ -63,8 +64,15 @@ function agenda(items: Item[]) {
 
 describe('F1 agenda parser', () => {
   it('names the weekend and the kind of each session', () => {
-    expect(toGrandPrix('Grande Prêmio do Catar - Fórmula 1')).toBe(
+    expect(toGrandPrix('Grande Prêmio do Catar - Fórmula 1', 'Fórmula 1')).toBe(
       'GP do Catar',
+    );
+    // Another series: its own name comes off, a dash inside the name stays.
+    expect(toGrandPrix('GP da Espanha - MotoGP', 'MotoGP')).toBe(
+      'GP da Espanha',
+    );
+    expect(toGrandPrix('6 Horas de São Paulo - Interlagos', 'WEC')).toBe(
+      '6 Horas de São Paulo - Interlagos',
     );
     expect(toKind('1º treino livre')).toBe('practice');
     expect(toKind('Classificação Sprint')).toBe('sprint-qualifying');
@@ -81,6 +89,7 @@ describe('F1 agenda parser', () => {
     const [session] = parseAgenda(
       agenda([dispute(7238, 'Corrida', '2026-11-29', '13:00:00')]),
       'f1',
+      'Fórmula 1',
     );
     expect(session).toEqual({
       id: '7238',
@@ -108,6 +117,7 @@ describe('F1 agenda parser', () => {
         other,
       ]),
       'f1',
+      'Fórmula 1',
     );
     expect(sessions.map((s) => [s.id, s.status])).toEqual([
       ['10', 'finished'],
@@ -117,12 +127,17 @@ describe('F1 agenda parser', () => {
 
   it('throws on a service error', () => {
     expect(() =>
-      parseAgenda(JSON.stringify({ errors: [{ message: 'boom' }] }), 'f1'),
+      parseAgenda(
+        JSON.stringify({ errors: [{ message: 'boom' }] }),
+        'f1',
+        'Fórmula 1',
+      ),
     ).toThrow('ge agenda');
   });
 });
 
-describe('collectF1', () => {
+describe('collectMotorSeries', () => {
+  const F1: MotorSeries = MOTOR_SERIES[0]!;
   // Wednesday 25/11, 12:00 in Brasília.
   const NOW = Date.parse('2026-11-25T12:00:00-03:00');
   const session = (over: Partial<RaceSession>): RaceSession => ({
@@ -186,7 +201,7 @@ describe('collectF1', () => {
       // Dropped by ge on a date it answered: goes away.
       session({ id: '8', startsAt: '2026-11-29T09:00:00-03:00' }),
     ]);
-    const f1 = await collectF1({
+    const f1 = await collectMotorSeries(F1, {
       now: NOW,
       previous,
       live: false,
@@ -200,18 +215,45 @@ describe('collectF1', () => {
       ['7238', 'scheduled'],
     ]);
     expect(f1.teams).toEqual([]);
+    expect(f1).toMatchObject({ slug: 'f1', name: 'Fórmula 1', label: 'F1' });
     assertValidCompetition(f1);
   });
 
   it('fails instead of emptying the calendar when ge answers no session', async () => {
     await expect(
-      collectF1({
+      collectMotorSeries(F1, {
         now: NOW,
         previous: published([session({ id: '7238' })]),
         live: false,
         fetchAgenda: async () => agenda([]),
       }),
     ).rejects.toThrow('no session');
+  });
+
+  it('collects any series ge lists, by its modality', async () => {
+    const motoGp: MotorSeries = {
+      slug: 'motogp',
+      name: 'MotoGP',
+      label: 'MotoGP',
+      modality: 'MotoGP',
+    };
+    const race = {
+      ...dispute(500, 'Corrida', '2026-11-29', '10:00:00'),
+      modality: { name: 'MotoGP' },
+    };
+    const series = await collectMotorSeries(motoGp, {
+      now: NOW,
+      previous: undefined,
+      live: false,
+      fetchAgenda: async (date) =>
+        date === '2026-11-29'
+          ? agenda([race, dispute(7238, 'Corrida', '2026-11-29', '13:00:00')])
+          : agenda([]),
+    });
+    expect(series).toMatchObject({ slug: 'motogp', label: 'MotoGP' });
+    expect(series.sessions?.map((s) => [s.id, s.competition])).toEqual([
+      ['500', 'motogp'],
+    ]);
   });
 
   it('publishes Formula 1 in series, never in competitions', () => {

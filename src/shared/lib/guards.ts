@@ -1,6 +1,9 @@
 import type {
   Match,
   RaceSession,
+  Ranking,
+  RankingRow,
+  StandingsCut,
   Snapshot,
   Standing,
   Team,
@@ -57,3 +60,55 @@ export const isStanding = (value: unknown): value is Standing =>
 
 export const isTransfer = (value: unknown): value is Transfer =>
   isObject(value) && isText(value.id) && isText(value.athleteName);
+
+const isCut = (value: unknown): value is StandingsCut =>
+  isObject(value) && typeof value.after === 'number' && isText(value.label);
+
+const isRankingRow = (value: unknown): value is RankingRow =>
+  isObject(value) &&
+  typeof value.position === 'number' &&
+  isText(value.name) &&
+  typeof value.points === 'number';
+
+/** A motorsport table; rows that do not read are dropped, not the table. */
+export function toRanking(value: unknown): Ranking | null {
+  if (!isObject(value) || !isText(value.id) || !isText(value.title)) {
+    return null;
+  }
+  const rows = asList(value.rows).filter(isRankingRow);
+  return { id: value.id, title: value.title, rows };
+}
+
+/** What the app keeps of a competition besides its games: see database.ts. */
+export interface CompetitionRecord {
+  slug: string;
+  /** Text: a sport this build does not know is filtered out later. */
+  sport: string;
+  name: string;
+  label?: string | undefined;
+  cuts?: StandingsCut[] | undefined;
+  rankings?: Ranking[] | undefined;
+}
+
+/** A saved competition record, its optional parts read leniently. */
+export function toCompetitionRecord(value: unknown): CompetitionRecord | null {
+  if (
+    !isObject(value) ||
+    !isText(value.slug) ||
+    !isText(value.sport) ||
+    !isText(value.name)
+  ) {
+    return null;
+  }
+  const rankings = asList(value.rankings)
+    .map(toRanking)
+    .filter((ranking): ranking is Ranking => ranking !== null);
+  return {
+    slug: value.slug,
+    sport: value.sport,
+    name: value.name,
+    ...(isText(value.label) ? { label: value.label } : {}),
+    ...(Array.isArray(value.cuts) ? { cuts: value.cuts.filter(isCut) } : {}),
+    ...(rankings.length > 0 ? { rankings } : {}),
+  };
+}

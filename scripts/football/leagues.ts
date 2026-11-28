@@ -1,0 +1,48 @@
+import type {
+  CompetitionSlug,
+  StandingsCut,
+} from '../../src/shared/api/snapshot';
+
+/**
+ * A football league ge covers with its table service, in round-robin format
+ * only ("Pontos Corridos": one table, numbered rounds). Adding one here is
+ * all it takes for it to be collected, published and shown by the app
+ * (1.6+): teams, rounds, standings, broadcasters, goals and red cards. A
+ * league whose ge phase is anything else (groups, knockouts) is refused by
+ * the collector, with a warning, and left out.
+ */
+export interface FootballLeague {
+  slug: CompetitionSlug;
+  /** Full name, for titles: "Brasileirão Série A". */
+  name: string;
+  /** Short name, for chips and cards: "Brasileirão". */
+  label: string;
+  /** The championship page on ge, which names the table service ids. */
+  pageUrl: string;
+  /**
+   * Lines across the table, after a position: only what holds every season
+   * (relegation places), not the yearly qualification spots.
+   */
+  cuts: StandingsCut[];
+}
+
+/** Every football league collected, in display order. */
+export const FOOTBALL_LEAGUES: FootballLeague[] = [
+  {
+    slug: 'serie-a',
+    name: 'Brasileirão Série A',
+    label: 'Brasileirão',
+    pageUrl: 'https://ge.globo.com/futebol/brasileirao-serie-a/',
+    // 20 teams; the last 4 go down.
+    cuts: [{ after: 16, label: 'Rebaixamento', below: true }],
+  },
+  {
+    slug: 'premier-league',
+    name: 'Premier League',
+    label: 'Premier League',
+    pageUrl:
+      'https://ge.globo.com/futebol/futebol-internacional/futebol-ingles/',
+    // 20 teams; the last 3 go down.
+    cuts: [{ after: 17, label: 'Rebaixamento', below: true }],
+  },
+];

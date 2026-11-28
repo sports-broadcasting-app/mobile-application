@@ -2,12 +2,9 @@ import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CompetitionSlug } from '../src/shared/api/snapshot';
 import { parseJson } from '../src/shared/lib/json.ts';
-import { collectSerieA } from './brasileirao/collect.ts';
 import { addNbaQuarters } from './apiSports/nba.ts';
 import { addNflScores } from './bigBalls/nfl.ts';
 import { applyBroadcasts, toBroadcastFile } from './broadcasts.ts';
-import { collectF1 } from './f1/collect.ts';
-import { AGENDA_QUERY } from './f1/parseGe.ts';
 import {
   collectWithFallback,
   loadPrevious,
@@ -15,7 +12,12 @@ import {
   type Source,
 } from './fallback.ts';
 import { staleCompetitions } from './freshness.ts';
+import { collectFootballLeague } from './football/collect.ts';
+import { FOOTBALL_LEAGUES } from './football/leagues.ts';
 import { fetchText } from './http.ts';
+import { collectMotorSeries } from './motor/collect.ts';
+import { AGENDA_QUERY } from './motor/parseGe.ts';
+import { MOTOR_SERIES } from './motor/series.ts';
 import { fixturesIO, networkIO } from './source.ts';
 import { collectNba } from './nba/collect.ts';
 import { collectNfl } from './nfl/collect.ts';
@@ -69,13 +71,21 @@ async function main(): Promise<void> {
       slugs: ['masculina', 'feminina'],
       collect: () => collectSuperliga(io),
     },
-    {
-      name: 'Brasileirão (ge)',
-      slugs: ['serie-a'],
+    // One source per league of FOOTBALL_LEAGUES: one failing keeps only
+    // its own data from the published file.
+    ...FOOTBALL_LEAGUES.map((league): Source => ({
+      name: `${league.name} (ge)`,
+      slugs: [league.slug],
       collect: async () => [
-        await collectSerieA(io, Date.now(), previousOf('serie-a'), liveOptions),
+        await collectFootballLeague(
+          league,
+          io,
+          Date.now(),
+          previousOf(league.slug),
+          liveOptions,
+        ),
       ],
-    },
+    })),
     {
       name: 'NFL (ge)',
       slugs: ['nfl'],
@@ -121,16 +131,17 @@ async function main(): Promise<void> {
         return [nba];
       },
     },
-    {
-      name: 'Fórmula 1 (ge agenda)',
-      slugs: ['f1'],
+    // One source per series of MOTOR_SERIES, each from the ge agenda.
+    ...MOTOR_SERIES.map((series): Source => ({
+      name: `${series.name} (ge agenda)`,
+      slugs: [series.slug],
       collect: async () => [
-        await collectF1({
+        await collectMotorSeries(series, {
           now: Date.now(),
-          previous: previousOf('f1'),
+          previous: previousOf(series.slug),
           live: live !== null,
-          // Offline runs read f1-agenda-YYYY-MM-DD.json; a missing date is
-          // a date without sessions.
+          // Offline runs read {slug}-agenda-YYYY-MM-DD.json; a missing
+          // date is a date without sessions.
           fetchAgenda: (date) =>
             io.post(
               'https://geql.globo.com/graphql',
@@ -139,11 +150,11 @@ async function main(): Promise<void> {
                 variables: { date },
                 query: AGENDA_QUERY,
               },
-              `f1-agenda-${date}.json`,
+              `${series.slug}-agenda-${date}.json`,
             ),
         }),
       ],
-    },
+    })),
   ];
 
   const plan = planSources(sources, live, previous);

@@ -52,7 +52,7 @@ You build and fix the Onde Passa app code: `app/` (routes) and `src/`. Follow CL
 
 - `tsconfig.json`: `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch` on top of `strict`. ESLint forbids `as` and `!` outside tests (`consistent-type-assertions: never`, `no-non-null-assertion`); `ignoreRestSiblings` lets `const { series: _series, ...rest } = x` drop a field.
 - SQLite rows come back through `parseRows(rows, isMatch | isTeam | …)` (`src/shared/api/database.ts`): a row that fails the guard is skipped. AsyncStorage values go through `parseJson`. `isValidSnapshot` became `isSnapshot` in `src/shared/lib/guards.ts` (same checks, shared with the collector).
-- `getSport` throws on an unknown sport (no `SPORTS[0]` fallback); `DEFAULT_COMPETITION` replaces `ALL_COMPETITIONS[0]`; `isCompetitionSlug` checks the list instead of casting. Optional component props filled from maybe-missing values are `prop?: T | undefined`.
+- `getSport` throws on an unknown sport (no `SPORTS[0]` fallback); `DEFAULT_COMPETITION` replaces `ALL_COMPETITIONS[0]` (gone since PR #61: `competitionSlugs()`); `isCompetitionSlug` checks the catalog instead of casting. Optional component props filled from maybe-missing values are `prop?: T | undefined`.
 
 ## Sheets, icon buttons and queries (PR #54)
 
@@ -98,7 +98,7 @@ You build and fix the Onde Passa app code: `app/` (routes) and `src/`. Follow CL
 ## Compact standings (canvas T1, PR #58)
 
 - `STANDINGS_TABLE` (`shared/config/competitions.ts`) is what the table shows per sport, the column that ranks it last and `strong`: vôlei J, V-D, SETS (saldo), PTS; futebol J, V, SG, PTS; NBA/NFL V-D(-E), DIF, %. `STANDINGS_COLUMNS` (every column) still feeds each row's accessibility label (`describeStanding`), so screen readers lose nothing.
-- `STANDINGS_CUTS` per competition: Superligas after 8 (playoffs), Brasileirão after 16 (rebaixamento, `below`), NBA after 6 and 10 per conference; NFL none (divisions). Only rules that hold every season; a line is drawn after the row with that position when another row follows (`CutLine`, SVG dashes: iOS draws no dashed border on one side).
+- Lines per competition (`CompetitionInfo.cuts` since PR #61, from the file or `BUILT_IN_COMPETITIONS`): Superligas after 8 (playoffs), Brasileirão after 16 (rebaixamento, `below`), NBA after 6 and 10 per conference; NFL none (divisions). Only rules that hold every season; a line is drawn after the row with that position when another row follows (`CutLine`, SVG dashes: iOS draws no dashed border on one side).
 - `StandingsScreen`: title = competition name, "Transferências" as a text link beside it (`open-transfers`), table in a `Card`, no legend block: tapping the header (`standings-header`) shows `legendOf(columns)` (`standings-legend`).
 - Tests: `StandingsList.test.tsx` (columns, cut lines, legend toggle, `describeCut`), `screens.test.tsx` (StandingsScreen).
 
@@ -145,3 +145,15 @@ Every new component or hook gets a test next to it, `<File>.test.tsx` (mock `exp
 ## Report back
 
 Files changed, test/type-check/lint results, and whether the change needs a native build or can go as an OTA update.
+
+## Competition catalog from the file, motorsport tables (PR #61)
+
+- Problem: `COMPETITIONS`/`CompetitionSlug` were fixed in the app, so a league added to the collector was dropped by `keepKnownCompetitions` until an app release.
+- `CompetitionSlug` is `string`. `src/shared/config/competitions.ts`: `BUILT_IN_COMPETITIONS` (the six of 1.5, with `cuts`) + `toCatalog(entries)` (file's name/label/cuts over the built-in ones, never their sport; then the file's other competitions of a known sport, `isShowable`: sport in `SPORTS`, slug not `todos` nor a sport id). A module store (`setCompetitionCatalog`, `subscribeCompetitions`, `listCompetitions`, `competitionSlugs`, `competitionOptions`, `getCompetition`, `useCompetitionList` via `useSyncExternalStore`). `STANDINGS_CUTS`, `COMPETITIONS`, `ALL_COMPETITIONS`, `COMPETITION_OPTIONS` are gone.
+- Fed from SQLite: table `competitions` (`slug`, `sortOrder`, `payload` = slug, sport, name, label, cuts, rankings; `SCHEMA_VERSION` 5, so 1.6 downloads the file again on first open). `SyncContext` sets the catalog from `getCompetitionRecords()` before `phase` turns ready; `syncSnapshot` sets it after `saveSnapshot`. Records are read with `toCompetitionRecord` (guards.ts), lenient on optional parts.
+- `keepKnownCompetitions` filters by `isShowable` (sport), not by slug; `transformRevision` hashes the sports list + 'catalog'.
+- `CompetitionContext` exposes `competitions` (re-renders consumers when the catalog grows), keeps the stored followed/known lists whole (a slug not in the catalog yet survives the cold start before SQLite is read), derives `followed` by filtering the catalog (nothing stored = everything, so a new league is followed), and re-runs `resolveNewCompetitions` on every catalog change: followed sport → joined, other sport → `news` (`NewsCard`). `union` keeps the catalog order.
+- Classificação: a sport with no `STANDINGS_TABLE` (motorsport) shows `RankingsList` (`src/pages/standings/ui/RankingsList.tsx`: chips per table, position · name with the team under it · V when any row has wins · PTS bold; header tap = legend; empty rows = "A temporada ainda não começou.") when `useRankings` (SQLite `getRankings`) has tables, the notice otherwise.
+- Football with Série A + Premier League (from the file) gets the volleyball chip behavior with no Home change: `chipRow` splits any sport with 2+ followed competitions (`home.test.ts` "splits football like volleyball"). Checked on both emulators with a local file (`.env.development.local` with `EXPO_PUBLIC_DATA_URL`: in dev, `expo/virtual/env` reads the env files, a shell variable is not enough).
+- "Automobilismo" is shown as "Esporte a motor" (`SPORTS`, alphabetical, between Basquete and Futebol); the id stays `automobilismo`.
+- Tests: `src/shared/config/competitions.test.ts`, `CompetitionContext.test.tsx` (new league joins / offered / stored slug kept before load), `database.test.ts` (records, rankings), `syncService.test.ts` (new league kept, new sport dropped, catalog after save), `RankingsList.test.tsx`, `f1Screens.test.tsx` (F1 tables in Classificação), `screens.test.tsx` ("Esporte a motor").

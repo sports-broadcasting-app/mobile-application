@@ -11,7 +11,7 @@ import {
   type JsonObject,
 } from '../../src/shared/lib/json.ts';
 import { normalizeForSearch } from '../../src/shared/lib/search.ts';
-import { toChannels, toInstant } from '../brasileirao/parseGe.ts';
+import { toChannels, toInstant } from '../football/parseGe.ts';
 
 /**
  * The ge agenda (the service ge.globo.com/agenda queries, one date at a time)
@@ -41,9 +41,6 @@ export const AGENDA_QUERY = `
     }
   }`;
 
-/** The modality ge gives Formula 1 sessions; other series are skipped. */
-const MODALITY = 'Fórmula 1';
-
 /** The objects of a list; anything else in it reads as an empty object. */
 const asList = (value: unknown): JsonObject[] => rawList(value).map(asObject);
 
@@ -56,12 +53,19 @@ const STATUS: Record<string, MatchStatus> = {
   FUTURE: 'scheduled',
 };
 
-/** "Grande Prêmio do Catar - Fórmula 1" → "GP do Catar". */
-export function toGrandPrix(championship: string): string {
-  return championship
-    .replace(/\s*-\s*F[óo]rmula 1\s*$/i, '')
-    .replace(/^Grande Pr[êe]mio\b/i, 'GP')
-    .trim();
+/**
+ * "Grande Prêmio do Catar - Fórmula 1" → "GP do Catar": the weekend's name
+ * without the series (`modality`) ge appends to it.
+ */
+export function toGrandPrix(championship: string, modality: string): string {
+  const series = normalizeForSearch(modality);
+  const dash = championship.lastIndexOf(' - ');
+  const named =
+    dash !== -1 &&
+    normalizeForSearch(championship.slice(dash + 3).trim()) === series
+      ? championship.slice(0, dash)
+      : championship;
+  return named.replace(/^Grande Pr[êe]mio\b/i, 'GP').trim();
 }
 
 /** What the session is, from its ge name. */
@@ -83,10 +87,14 @@ export function toGrandPrixId(grandPrix: string, startsAt: string): string {
   return `${slug}-${startsAt.slice(0, 4)}`;
 }
 
-/** The Formula 1 sessions of one agenda answer. Throws on a service error. */
+/**
+ * The sessions of one series (ge `modality`) in one agenda answer; every
+ * other sport and series is skipped. Throws on a service error.
+ */
 export function parseAgenda(
   json: string,
   competition: CompetitionSlug,
+  modality: string,
 ): RaceSession[] {
   const body = asObject(parseJson(json));
   if (Array.isArray(body.errors) && body.errors.length > 0) {
@@ -105,7 +113,7 @@ export function parseAgenda(
     ];
     for (const item of items) {
       if (item.__typename !== 'DisputeEventKind') continue;
-      if (toText(asObject(item.modality).name) !== MODALITY) continue;
+      if (toText(asObject(item.modality).name) !== modality) continue;
       const dispute = asObject(item.dispute);
       const id = dispute.id;
       const name = toText(asObject(dispute.phase).name);
@@ -117,7 +125,7 @@ export function parseAgenda(
       // ge gives Brasília wall-clock time; toInstant adds the offset.
       const startsAt = date && hour ? toInstant(`${date}T${hour}`) : null;
       if (!startsAt) continue;
-      const grandPrix = toGrandPrix(championship);
+      const grandPrix = toGrandPrix(championship, modality);
       sessions.push({
         id: String(id),
         competition,

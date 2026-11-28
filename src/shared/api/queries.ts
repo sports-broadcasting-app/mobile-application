@@ -9,6 +9,7 @@ import {
   getMatchesBetween,
   getNextMatches,
   getNextSessions,
+  getRankings,
   getSessionsBetween,
   getStandings,
   getTeams,
@@ -112,6 +113,15 @@ export function useStandings(competition: CompetitionSlug) {
   return useQuery({
     queryKey: ['standings', competition, dataVersion],
     queryFn: () => getStandings(competition),
+  });
+}
+
+/** A motorsport series' standings tables (drivers, teams…). */
+export function useRankings(competition: CompetitionSlug) {
+  const { dataVersion } = useSync();
+  return useQuery({
+    queryKey: ['rankings', competition, dataVersion],
+    queryFn: () => getRankings(competition),
   });
 }
 

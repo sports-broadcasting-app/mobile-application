@@ -4,7 +4,10 @@ import { SyncProvider, useSync } from './SyncContext';
 import { getSyncState } from '../database';
 import { shouldSync, syncSnapshot } from './syncService';
 
-jest.mock('../database', () => ({ getSyncState: jest.fn() }));
+jest.mock('../database', () => ({
+  getSyncState: jest.fn(),
+  getCompetitionRecords: jest.fn(async () => []),
+}));
 jest.mock('./syncService', () => ({
   shouldSync: jest.fn(),
   syncSnapshot: jest.fn(),

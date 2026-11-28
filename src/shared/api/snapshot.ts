@@ -1,8 +1,13 @@
 export type Sport =
   'volei' | 'futebol' | 'futebol-americano' | 'basquete' | 'automobilismo';
 
-export type CompetitionSlug =
-  'masculina' | 'feminina' | 'serie-a' | 'nfl' | 'nba' | 'f1';
+/**
+ * A competition's id ("serie-a", "f1"). Any text: a competition added to the
+ * collector reaches the app without an app release, as long as its sport is
+ * one the app knows (`SPORTS`). The six of 1.5 are also built into the app
+ * (`BUILT_IN_COMPETITIONS`).
+ */
+export type CompetitionSlug = string;
 
 export type MatchStatus = 'scheduled' | 'live' | 'finished' | 'postponed';
 
@@ -122,6 +127,42 @@ export interface Standing {
   group?: string;
 }
 
+/**
+ * A line across the standings after a position (inside each group): who
+ * goes to the playoffs, who goes down. Only rules that hold every season.
+ */
+export interface StandingsCut {
+  after: number;
+  label: string;
+  /** The line marks those below it (relegation), not those above. */
+  below?: boolean;
+}
+
+/** One line of a motorsport table: a driver, a rider, a team or a maker. */
+export interface RankingRow {
+  position: number;
+  /** "Lando Norris", "McLaren". */
+  name: string;
+  /** The team of a driver ("McLaren"); null in a table of teams. */
+  team: string | null;
+  points: number;
+  /** Wins this season, when the source gives them. */
+  wins?: number;
+}
+
+/**
+ * A motorsport standings table. A series has several: Formula 1 drivers
+ * and teams; MotoGP riders, teams and makers; WEC drivers and teams per
+ * class ("Pilotos · Hypercar").
+ */
+export interface Ranking {
+  /** Stable within the series: "pilotos", "equipes", "pilotos-hypercar". */
+  id: string;
+  /** As the app shows it: "Pilotos", "Equipes", "Pilotos · Hypercar". */
+  title: string;
+  rows: RankingRow[];
+}
+
 /** A club in a transfer. `teamId` is null for clubs outside the competition. */
 export interface TransferClub {
   teamId: string | null;
@@ -145,8 +186,15 @@ export interface CompetitionData {
   slug: CompetitionSlug;
   sport: Sport;
   name: string;
+  /** Short name, for chips and match cards ("Brasileirão", "F1"). */
+  label?: string;
   /** "2026/27" for the Superliga, "2026" for the Brasileirão. */
   season: string;
+  /**
+   * Lines across the standings (relegation, playoffs). Absent: the app's own
+   * for the competitions it ships with, none for the others.
+   */
+  cuts?: StandingsCut[];
   teams: Team[];
   matches: Match[];
   standings: Standing[];
@@ -173,6 +221,8 @@ export interface CompetitionData {
    * sessions has no teams, matches or standings.
    */
   sessions?: RaceSession[];
+  /** Motorsport: the standings tables (drivers, teams…), in display order. */
+  rankings?: Ranking[];
 }
 
 export interface Snapshot {

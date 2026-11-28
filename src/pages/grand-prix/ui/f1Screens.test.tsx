@@ -14,6 +14,7 @@ import {
   getEventStarts,
   getGrandPrix,
   getNextSessions,
+  getRankings,
   getSessionsBetween,
 } from '@/shared/api/database';
 import { raceSessions } from '@/test/fixtures';
@@ -43,6 +44,7 @@ jest.mock('@/shared/api/database', () => ({
   getEventStarts: jest.fn(async () => []),
   getGrandPrix: jest.fn(async () => []),
   getStandings: jest.fn(async () => []),
+  getRankings: jest.fn(async () => []),
   getTeams: jest.fn(async () => []),
   countTransfers: jest.fn(async () => 0),
   saveFavorite: jest.fn(async () => {}),
@@ -271,5 +273,30 @@ describe('Formula 1 standings', () => {
     expect(
       await screen.findByTestId('standings-unavailable'),
     ).toHaveTextContent(/Fórmula 1 ainda não está no app/);
+  });
+
+  it('shows the drivers and teams once the file has them', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key) =>
+      key === '@followed_competitions' ? '["f1"]' : null,
+    );
+    (getRankings as jest.Mock).mockResolvedValue([
+      {
+        id: 'pilotos',
+        title: 'Pilotos',
+        rows: [
+          { position: 1, name: 'Lando Norris', team: 'McLaren', points: 408 },
+        ],
+      },
+      {
+        id: 'equipes',
+        title: 'Equipes',
+        rows: [{ position: 1, name: 'McLaren', team: null, points: 800 }],
+      },
+    ]);
+    render(<StandingsScreen />);
+    expect(await screen.findByText('Lando Norris')).toBeTruthy();
+    expect(screen.queryByTestId('standings-unavailable')).toBeNull();
+    fireEvent.press(screen.getByText('Equipes'));
+    expect(screen.getByText('800')).toBeTruthy();
   });
 });

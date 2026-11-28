@@ -1,14 +1,31 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ALL_COMPETITIONS } from '@/shared/config/competitions';
+import {
+  competitionSlugs,
+  setCompetitionCatalog,
+} from '@/shared/config/competitions';
 import { CompetitionProvider, useCompetition } from './CompetitionContext';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <CompetitionProvider>{children}</CompetitionProvider>
 );
 
+const serieB = {
+  slug: 'serie-b',
+  sport: 'futebol' as const,
+  name: 'Brasileirão Série B',
+  label: 'Série B',
+};
+const motoGp = {
+  slug: 'motogp',
+  sport: 'automobilismo' as const,
+  name: 'MotoGP',
+};
+
 describe('CompetitionContext', () => {
+  afterEach(() => act(() => setCompetitionCatalog([])));
+
   it('carries the Home filter over to the standings', () => {
     const { result } = renderHook(() => useCompetition(), { wrapper });
     expect(result.current.competition).toBe('masculina');
@@ -59,7 +76,7 @@ describe('CompetitionContext', () => {
   it('never ends with nothing followed', () => {
     const { result } = renderHook(() => useCompetition(), { wrapper });
     act(() => result.current.setFollowed([]));
-    expect(result.current.followed).toEqual(ALL_COMPETITIONS);
+    expect(result.current.followed).toEqual(competitionSlugs());
   });
 
   it('leaves a filter the user stopped following', async () => {
@@ -69,5 +86,52 @@ describe('CompetitionContext', () => {
     await waitFor(() => expect(result.current.filter).toBe('todos'));
     expect(result.current.competition).toBe('masculina');
     expect(result.current.isFollowed('nfl')).toBe(false);
+  });
+
+  it('shows a competition the file adds, following it with everything', () => {
+    const { result } = renderHook(() => useCompetition(), { wrapper });
+    act(() => setCompetitionCatalog([serieB]));
+    expect(result.current.competitions.map((c) => c.slug)).toContain('serie-b');
+    expect(result.current.followed).toContain('serie-b');
+  });
+
+  it('follows a new league of a followed sport and offers one of another', async () => {
+    (AsyncStorage.getItem as jest.Mock)
+      .mockResolvedValueOnce('["serie-a","nba"]')
+      .mockResolvedValueOnce(
+        '["masculina","feminina","serie-a","nfl","nba","f1"]',
+      );
+    const { result } = renderHook(() => useCompetition(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.followed).toEqual(['serie-a', 'nba']),
+    );
+
+    act(() => setCompetitionCatalog([serieB, motoGp]));
+
+    await waitFor(() =>
+      expect(result.current.followed).toEqual(['serie-a', 'nba', 'serie-b']),
+    );
+    expect(result.current.news).toEqual(['motogp']);
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      '@followed_competitions',
+      JSON.stringify(['serie-a', 'nba', 'serie-b']),
+    );
+  });
+
+  it('keeps a stored league the catalog has not loaded yet', async () => {
+    (AsyncStorage.getItem as jest.Mock)
+      .mockResolvedValueOnce('["serie-b","nba"]')
+      .mockResolvedValueOnce(
+        '["masculina","feminina","serie-a","nfl","nba","f1","serie-b"]',
+      );
+    const { result } = renderHook(() => useCompetition(), { wrapper });
+    await waitFor(() => expect(result.current.followed).toEqual(['nba']));
+
+    act(() => setCompetitionCatalog([serieB]));
+
+    await waitFor(() =>
+      expect(result.current.followed).toEqual(['nba', 'serie-b']),
+    );
+    expect(result.current.news).toEqual([]);
   });
 });

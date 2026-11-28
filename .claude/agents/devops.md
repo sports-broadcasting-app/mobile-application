@@ -79,6 +79,8 @@ Report: last success, real interval between scheduled runs vs the cron, age of `
 - **Worker checks:** `infra/cloudflare/data-trigger/worker.js` is in `yarn type-check` (JSDoc types from `src/shared/api/snapshot.ts`, `allowJs`/`checkJs` in `tsconfig.json`) and `yarn lint` (`@eslint/js` recommended, service-worker globals). `windowMirror.test.ts` fails when its window rule drifts from `scripts/schedule.ts`. The JSDoc is comments: the file still pastes as plain JavaScript.
 - **Fallback:** a source that fails keeps its competitions from the published R2 file (`PREVIOUS_SNAPSHOT_URL`); the run fails only when that file is unreadable and a source failed, or every source failed.
 
+- **Leagues and series from lists (PR #61):** `data.yml` and the Worker are unchanged: the Worker lists the slugs of the published file with a game in the window, and `planSources` maps each slug to its own source (one per entry of `FOOTBALL_LEAGUES` / `MOTOR_SERIES`). Each football league adds about 40 requests plus match pages to the 06:00 full run (the Premier League probe: 38 rounds + standings + ~25 pages); watch the run time when several are added.
+
 ## EAS
 
 - Profiles in `eas.json`: development (dev client), preview (internal; APK on Android), production (`autoIncrement`, remote build numbers). Channels match the profile names.

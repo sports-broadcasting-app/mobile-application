@@ -28,6 +28,7 @@ export function assertValidSnapshot(snapshot: Snapshot): void {
 
 /** Throws when one competition looks broken (a source changed its page). */
 export function assertValidCompetition(competition: CompetitionData): void {
+  assertValidCatalogFields(competition);
   if (competition.sessions) {
     assertValidSeries(competition);
     return;
@@ -52,6 +53,55 @@ export function assertValidCompetition(competition: CompetitionData): void {
   const invalidDate = matches.find((m) => Number.isNaN(Date.parse(m.startsAt)));
   if (invalidDate) {
     throw new Error(`${name}: invalid date in match ${invalidDate.id}`);
+  }
+}
+
+/**
+ * What the app shows of a competition it does not ship with: a short name,
+ * the lines across the table and, for motorsport, the standings tables.
+ */
+function assertValidCatalogFields(competition: CompetitionData): void {
+  const {
+    name,
+    label,
+    cuts = [],
+    rankings = [],
+    teams,
+    sessions,
+  } = competition;
+  if (!name.trim()) throw new Error(`${competition.slug}: no name`);
+  if (label !== undefined && !label.trim()) {
+    throw new Error(`${name}: empty short name`);
+  }
+  for (const cut of cuts) {
+    if (!Number.isInteger(cut.after) || cut.after < 1 || !cut.label.trim()) {
+      throw new Error(`${name}: bad standings line ${JSON.stringify(cut)}`);
+    }
+    if (!sessions && cut.after >= teams.length) {
+      throw new Error(
+        `${name}: standings line after ${cut.after} of ${teams.length} teams`,
+      );
+    }
+  }
+  if (rankings.length > 0 && !sessions) {
+    throw new Error(`${name}: rankings are for motorsport series`);
+  }
+  const ids = new Set<string>();
+  for (const ranking of rankings) {
+    if (!ranking.id || ids.has(ranking.id) || !ranking.title.trim()) {
+      throw new Error(`${name}: bad ranking "${ranking.id}"`);
+    }
+    ids.add(ranking.id);
+    const bad = ranking.rows.find(
+      (row) =>
+        !Number.isInteger(row.position) ||
+        row.position < 1 ||
+        !row.name.trim() ||
+        !Number.isFinite(row.points),
+    );
+    if (bad) {
+      throw new Error(`${name}: bad row in ${ranking.title}: ${bad.name}`);
+    }
   }
 }
 

@@ -48,6 +48,8 @@ export function toChannels(names: unknown[]): string[] {
 export interface TablePage {
   tableId: string;
   phaseSlug: string;
+  /** ge's format of the phase: "Pontos Corridos", or groups and knockouts. */
+  phaseType: string;
   editionName: string;
   currentRound: number;
   lastRound: number;
@@ -88,18 +90,39 @@ export function toInstant(localDateTime: string): string | null {
   return `${day}T${time}:00${offset}`;
 }
 
-/** The ids the championship page carries for the public table service. */
+/** The only format collected: one table, numbered rounds, no knockouts. */
+export const ROUND_ROBIN = 'pontos corridos';
+
+/**
+ * The ids the championship page carries for the public table service.
+ * Throws when ge's current phase is not round-robin ("Pontos Corridos"):
+ * a cup, or a league in its knockout stage (the Série B access playoff),
+ * is not collected.
+ */
 export function parseTablePage(html: string): TablePage {
   const tableId = html.match(/tUUID:\s*"([0-9a-f-]+)"/)?.[1];
   const phaseSlug = html.match(/const fase = \{[^\n]*?"slug":"([^"]+)"/)?.[1];
+  const phaseType = html.match(
+    /const fase = \{[^\n]*?"tipo":\{[^}]*?"descricao":"([^"]+)"/,
+  )?.[1];
   const editionName = html.match(/"edicao":\{[^}]*?"nome":"([^"]+)"/)?.[1];
   const rounds = html.match(/"rodada":\{"atual":(\d+),"ultima":(\d+)\}/);
-  if (!tableId || !phaseSlug || !rounds) {
+  if (!tableId || !phaseSlug) {
     throw new Error('Championship page changed: table ids not found');
+  }
+  const format: string = phaseType ? JSON.parse(`"${phaseType}"`) : '';
+  if (format.trim().toLowerCase() !== ROUND_ROBIN) {
+    throw new Error(
+      `ge phase "${format || 'sem tipo'}" (${phaseSlug}) is not round-robin (Pontos Corridos)`,
+    );
+  }
+  if (!rounds) {
+    throw new Error('Championship page changed: rounds not found');
   }
   return {
     tableId,
     phaseSlug,
+    phaseType: format,
     editionName: editionName ? JSON.parse(`"${editionName}"`) : '',
     currentRound: Number(rounds[1]),
     lastRound: Number(rounds[2]),

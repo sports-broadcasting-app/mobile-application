@@ -13,21 +13,18 @@ import { AdBanner } from '@/features/ads/ui/AdBanner';
 import { SegmentedChips } from '@/shared/ui/SegmentedChips';
 import { Card } from '@/shared/ui/Card';
 import { StandingsList } from './StandingsList';
+import { RankingsList } from './RankingsList';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useFavorites } from '@/entities/team/model/FavoritesContext';
 import { useSync } from '@/shared/api/sync/SyncContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import {
   useHasTransfers,
+  useRankings,
   useStandings,
   useTeamsById,
 } from '@/shared/api/queries';
-import {
-  COMPETITION_OPTIONS,
-  getCompetition,
-  STANDINGS_CUTS,
-  STANDINGS_TABLE,
-} from '@/shared/config/competitions';
+import { getCompetition, STANDINGS_TABLE } from '@/shared/config/competitions';
 import { iconSize, spacing } from '@/shared/theme/designTokens';
 import { useTabBarSpace } from '@/shared/ui/GlassTabBar';
 
@@ -37,11 +34,13 @@ export default function StandingsScreen() {
   const { refreshing, refresh } = useSync();
   const { isFavorite } = useFavorites();
   const teamsById = useTeamsById();
-  const { competition, setCompetition, followed } = useCompetition();
+  const { competition, setCompetition, followed, competitions } =
+    useCompetition();
   const { data: standings } = useStandings(competition);
+  const { data: rankings } = useRankings(competition);
   const hasTransfers = useHasTransfers(competition);
   const router = useRouter();
-  const { sport, name } = getCompetition(competition);
+  const { sport, name, cuts } = getCompetition(competition);
   const openTransfers = () =>
     router.push({ pathname: '/transferencias', params: { competition } });
 
@@ -82,9 +81,9 @@ export default function StandingsScreen() {
         )}
       </View>
       <SegmentedChips
-        options={COMPETITION_OPTIONS.filter((option) =>
-          followed.includes(option.value),
-        )}
+        options={competitions
+          .filter(({ slug }) => followed.includes(slug))
+          .map(({ slug, label }) => ({ value: slug, label }))}
         selected={competition}
         onSelect={setCompetition}
         scrollable
@@ -101,14 +100,17 @@ export default function StandingsScreen() {
           />
         }
       >
-        {STANDINGS_TABLE[sport].length === 0 ? (
+        {STANDINGS_TABLE[sport].length === 0 && rankings?.length ? (
+          // Motorsport: drivers and teams, not clubs.
+          <RankingsList key={competition} rankings={rankings} />
+        ) : STANDINGS_TABLE[sport].length === 0 ? (
           <AppText
             variant="body"
             tone="secondary"
             testID="standings-unavailable"
             style={styles.unavailable}
           >
-            {`A classificação da ${getCompetition(competition).name} ainda não está no app. O calendário e onde passa cada sessão estão em Jogos.`}
+            {`A classificação da ${name} ainda não está no app. O calendário e onde passa cada sessão estão em Jogos.`}
           </AppText>
         ) : (
           <Card style={styles.table}>
@@ -117,7 +119,7 @@ export default function StandingsScreen() {
               standings={standings ?? []}
               teamsById={teamsById}
               isFavorite={isFavorite}
-              cuts={STANDINGS_CUTS[competition]}
+              cuts={cuts}
             />
           </Card>
         )}

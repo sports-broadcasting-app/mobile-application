@@ -5,7 +5,7 @@ import type {
   Standing,
   Team,
 } from '../../src/shared/api/snapshot';
-import { toChannels, toInstant } from '../brasileirao/parseGe.ts';
+import { toChannels, toInstant } from '../football/parseGe.ts';
 import {
   asList,
   asObject,

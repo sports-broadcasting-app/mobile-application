@@ -26,6 +26,11 @@ import {
   scheduledMatch,
 } from '@/test/fixtures';
 
+import {
+  getCompetition,
+  setCompetitionCatalog,
+} from '@/shared/config/competitions';
+
 jest.mock('expo-sqlite', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@/test/sqlite').createExpoSqliteMock(),
@@ -152,21 +157,27 @@ describe('fetchSnapshot', () => {
     await expect(fetchSnapshot()).rejects.toThrow('Dados inválidos');
   });
 
-  it('ignores a competition this app version does not know', async () => {
+  it('takes a new league of a known sport, and leaves out a new sport', async () => {
     const snapshot = buildSnapshot([]);
-    snapshot.competitions.push({
-      ...footballCompetition,
-      slug: 'cricket' as never,
-    });
+    snapshot.competitions.push(
+      { ...footballCompetition, slug: 'serie-b', name: 'Brasileirão Série B' },
+      { ...footballCompetition, slug: 'ipl', sport: 'criquete' as never },
+      // Never a slug the Home filter would take for "todos" or a sport.
+      { ...footballCompetition, slug: 'futebol' },
+    );
     respondWith(snapshot);
     const { competitions } = await fetched();
-    expect(competitions.map((c) => c.slug)).toEqual(['masculina', 'feminina']);
+    expect(competitions.map((c) => c.slug)).toEqual([
+      'masculina',
+      'feminina',
+      'serie-b',
+    ]);
   });
 
   it('rejects a file whose competitions are all unknown', async () => {
     const snapshot = buildSnapshot([]);
     snapshot.competitions = [
-      { ...footballCompetition, slug: 'cricket' as never },
+      { ...footballCompetition, slug: 'ipl', sport: 'criquete' as never },
     ];
     respondWith(snapshot);
     await expect(fetchSnapshot()).rejects.toThrow('Dados inválidos');
@@ -207,6 +218,25 @@ describe('syncSnapshot', () => {
 
     expect(await getLastSyncAt()).toBe(syncedAt);
     expect(await getFavorites()).toMatchObject({ masculina: '1' });
+  });
+
+  it('shows a league the file adds once it is saved', async () => {
+    const snapshot = buildSnapshot([scheduledMatch]);
+    snapshot.competitions.push({
+      ...footballCompetition,
+      slug: 'serie-b',
+      name: 'Brasileirão Série B',
+      label: 'Série B',
+    });
+    respondWith(snapshot);
+
+    await syncSnapshot();
+
+    expect(getCompetition('serie-b')).toMatchObject({
+      sport: 'futebol',
+      label: 'Série B',
+    });
+    setCompetitionCatalog([]);
   });
 
   it('keeps local data when offline', async () => {
