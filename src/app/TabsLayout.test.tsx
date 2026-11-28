@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import {
+  fireEvent,
+  renderRouter,
+  screen,
+  waitFor,
+} from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
 import { ThemeProvider } from '@/shared/theme/ThemeContext';
 import { AppText } from '@/shared/ui/AppText';
 import { TEST_SAFE_AREA } from '@/test/utils';
@@ -33,6 +39,12 @@ const renderTabs = () =>
     { initialUrl: '/', wrapper: Providers },
   );
 
+const nameOpacity = (name: string) =>
+  StyleSheet.flatten(
+    screen.getByTestId(`tab-label-${name}`, { includeHiddenElements: true })
+      .props.style,
+  ).opacity;
+
 describe('TabsLayout', () => {
   it('opens on Jogos, the only tab that shows its name', async () => {
     await renderTabs();
@@ -41,9 +53,9 @@ describe('TabsLayout', () => {
     expect(
       screen.getByRole('tab', { name: 'Jogos', selected: true }),
     ).toBeTruthy();
-    expect(screen.getByText('Jogos')).toBeTruthy();
-    expect(screen.queryByText('Classificação')).toBeNull();
-    expect(screen.queryByText('Configurações')).toBeNull();
+    expect(nameOpacity('Jogos')).toBe(1);
+    expect(nameOpacity('Classificação')).toBe(0);
+    expect(nameOpacity('Configurações')).toBe(0);
   });
 
   it('switches screens and moves the name to the tab pressed', async () => {
@@ -51,8 +63,12 @@ describe('TabsLayout', () => {
     fireEvent.press(screen.getByRole('tab', { name: 'Classificação' }));
     expect(await screen.findByText('tela classificação')).toBeTruthy();
     expect(screen).toHavePathname('/classificacao');
-    expect(screen.getByText('Classificação')).toBeTruthy();
-    expect(screen.queryByText('Jogos')).toBeNull();
+    expect(
+      screen.getByRole('tab', { name: 'Classificação', selected: true }),
+    ).toBeTruthy();
+    // The name fades in on the new tab and out on the old one.
+    await waitFor(() => expect(nameOpacity('Classificação')).toBe(1));
+    await waitFor(() => expect(nameOpacity('Jogos')).toBe(0));
 
     fireEvent.press(screen.getByRole('tab', { name: 'Configurações' }));
     expect(await screen.findByText('tela configurações')).toBeTruthy();

@@ -28,6 +28,12 @@ jest.mock('expo-blur', () => {
 });
 
 const liquidGlass = jest.mocked(isLiquidGlassAvailable);
+/** The opacity of a tab's name (it fades and grows on the switch). */
+const nameOpacity = (name: string) =>
+  flat(
+    screen.getByTestId(`tab-label-${name}`, { includeHiddenElements: true })
+      .props.style,
+  ).opacity;
 const flat = (style: unknown) => StyleSheet.flatten(style as never) ?? {};
 const icon = { uri: 'icon.png' };
 const selectedIcon = { uri: 'icon-fill.png' };
@@ -44,7 +50,8 @@ describe('TabBarButton', () => {
     expect(
       screen.getByRole('tab', { name: 'Classificação', selected: false }),
     ).toBeTruthy();
-    expect(screen.queryByText('Classificação')).toBeNull();
+    // The name is there for the animation, but transparent.
+    expect(nameOpacity('Classificação')).toBe(0);
   });
 
   it('shows the name and the filled icon in primary on the active tab', () => {
@@ -59,7 +66,7 @@ describe('TabBarButton', () => {
     expect(
       screen.getByRole('tab', { name: 'Jogos', selected: true }),
     ).toBeTruthy();
-    expect(screen.getByText('Jogos')).toBeTruthy();
+    expect(nameOpacity('Jogos')).toBe(1);
     const glyph = screen.UNSAFE_getByProps({ source: selectedIcon });
     expect(flat(glyph.props.style).tintColor).toBe(lightTheme.primary);
   });
@@ -88,18 +95,13 @@ describe('TabBarButton', () => {
         />
       </>,
     );
-    const style = (name: string) =>
-      flat(screen.getByRole('tab', { name }).props.style);
-    expect(style('Classificação')).toMatchObject({
-      flexBasis: 0,
-      flexGrow: 1,
-      flexShrink: 1,
-    });
-    expect(style('Jogos')).toMatchObject({
-      flexBasis: 'auto',
-      flexGrow: 0,
-      flexShrink: 0,
-    });
+    const slot = (name: string) =>
+      flat(
+        screen.getByTestId(`tab-slot-${name}`, { includeHiddenElements: true })
+          .props.style,
+      );
+    expect(slot('Classificação').flexGrow).toBe(1);
+    expect(slot('Jogos').flexGrow).toBe(0);
   });
 
   it('passes presses and long presses on', () => {
