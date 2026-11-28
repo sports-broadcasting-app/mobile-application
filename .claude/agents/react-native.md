@@ -118,7 +118,7 @@ You build and fix the Onde Passa app code: `app/` (routes) and `src/`. Follow CL
 - The bar switches on the press: a module store (`pending`, `useSyncExternalStore`) marks the pressed tab active until the router focuses it, or clears after 1.5 s if navigation never comes.
 - How to check: slow `DURATION` to 3000 and take screenshots in a row (`adb exec-out screencap`, `xcrun simctl io … screenshot`); `adb shell screenrecord` writes frames only on change and starts late, so it misses short switches. Tests: `TabBarButton.test.tsx`, `GlassTabBar.test.tsx` (`tab-label-*` opacity, `tab-slot-*` flexGrow), `TabsLayout.test.tsx`.
 
-## Tab icon motion (canvas option B)
+## Tab icon motion (canvas option B, PR #60)
 
 - The tab PNGs (`assets/tabs/tab-*.png`) are gone: `TabIcon` (`src/shared/ui/TabIcon.tsx`) draws the same calendar, cup (taça) and six-lobe gear with react-native-svg, in layers (`tabIconPaths.ts`: outline; stand, body, play), each layer an absolutely placed `Animated.View` so the moves run on the native driver (transforms, opacity) on both platforms.
 - One `Animated.Value` (0 → 1, `TAB_ICON_MOTION_MS` 480, ease-out) runs only when the icon becomes active, never on mount: calendar rings hop, page drops (`scaleY` from the header line), play slides in; cup lifted and wobbled (`transformOrigin` 50% 88%) while the play scales in; gear turns one lobe (−60° → 0). Keyframes are `interpolate` stops, built once per icon (`buildMoves`, memoized).
