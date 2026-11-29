@@ -52,3 +52,8 @@ npx expo prebuild --platform android --clean
 ## Report back
 
 What you ran, what you saw (attach the screenshot path), the Android versions it applies to, and whether the fix lives in `app.json`/a plugin (it survives prebuild) or needs a native build.
+
+## Widgets (react-native-android-widget, PR pending)
+
+- Config plugin in app.json: `OndePassaHoje` (4×2 target cells, resizable up to 400 dp, `updatePeriodMillis` 30 min) and `OndePassaTime` (2×2); previews `assets/widget-preview/{hoje,time}.png`. Widgets are drawn from JSX by headless JS: `registerWidgetTaskHandler` runs from `index.ts` (`src/app/registerWidgets.android.ts`), so the app's entry is no longer `expo-router/entry` directly.
+- Taps use `OPEN_URI` with `where-to-watch://…` deep links (Expo Router routes). Colors must be `#rrggbb` (library type).
