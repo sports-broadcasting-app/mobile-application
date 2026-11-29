@@ -16,6 +16,7 @@ import { collectFootballLeague } from './football/collect.ts';
 import { FOOTBALL_LEAGUES } from './football/leagues.ts';
 import { fetchText } from './http.ts';
 import { collectMotorSeries } from './motor/collect.ts';
+import { addGeStandings } from './motor/geStandings.ts';
 import { AGENDA_QUERY } from './motor/parseGe.ts';
 import { MOTOR_SERIES } from './motor/series.ts';
 import { fixturesIO, networkIO } from './source.ts';
@@ -135,8 +136,8 @@ async function main(): Promise<void> {
     ...MOTOR_SERIES.map((series): Source => ({
       name: `${series.name} (ge agenda)`,
       slugs: [series.slug],
-      collect: async () => [
-        await collectMotorSeries(series, {
+      collect: async () => {
+        const collected = await collectMotorSeries(series, {
           now: Date.now(),
           previous: previousOf(series.slug),
           live: live !== null,
@@ -152,8 +153,18 @@ async function main(): Promise<void> {
               },
               `${series.slug}-agenda-${date}.json`,
             ),
-        }),
-      ],
+        });
+        // Drivers' and constructors' tables from ge; a failure keeps the
+        // published ones and never fails the calendar.
+        console.log(
+          await addGeStandings(series, collected, previousOf(series.slug), {
+            io,
+            live: live !== null,
+            now: Date.now(),
+          }),
+        );
+        return [collected];
+      },
     })),
   ];
 

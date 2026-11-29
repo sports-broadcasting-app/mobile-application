@@ -76,7 +76,12 @@ export function toRanking(value: unknown): Ranking | null {
     return null;
   }
   const rows = asList(value.rows).filter(isRankingRow);
-  return { id: value.id, title: value.title, rows };
+  return {
+    id: value.id,
+    title: value.title,
+    rows,
+    ...(isText(value.updatedAt) ? { updatedAt: value.updatedAt } : {}),
+  };
 }
 
 /** What the app keeps of a competition besides its games: see database.ts. */

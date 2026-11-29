@@ -157,3 +157,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 - Football with Série A + Premier League (from the file) gets the volleyball chip behavior with no Home change: `chipRow` splits any sport with 2+ followed competitions (`home.test.ts` "splits football like volleyball"). Checked on both emulators with a local file (`.env.development.local` with `EXPO_PUBLIC_DATA_URL`: in dev, `expo/virtual/env` reads the env files, a shell variable is not enough).
 - "Automobilismo" is shown as "Esporte a motor" (`SPORTS`, alphabetical, between Basquete and Futebol); the id stays `automobilismo`.
 - Tests: `src/shared/config/competitions.test.ts`, `CompetitionContext.test.tsx` (new league joins / offered / stored slug kept before load), `database.test.ts` (records, rankings), `syncService.test.ts` (new league kept, new sport dropped, catalog after save), `RankingsList.test.tsx`, `f1Screens.test.tsx` (F1 tables in Classificação), `screens.test.tsx` ("Esporte a motor").
+
+## F1 standings shown (PR #62)
+
+- `Ranking.updatedAt` (ISO) is kept by `toRanking` (guards.ts) and shown by `RankingsList` under the table chips as "Atualizada pelo ge em dd/mm" (`formatDayMonth` in `src/shared/lib/date.ts`): ge updates the F1 tables by hand. The F1 notice in Classificação stays only while the file has no `rankings`.

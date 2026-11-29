@@ -66,4 +66,15 @@ describe('RankingsList', () => {
     );
     expect(describeRankingRow(teams.rows[0]!)).toBe('1º, McLaren, 800 pontos');
   });
+
+  it('says when the source last updated the table', () => {
+    render(
+      <RankingsList
+        rankings={[{ ...drivers, updatedAt: '2026-11-22T06:06:01.595Z' }]}
+      />,
+    );
+    expect(screen.getByTestId('rankings-updated')).toHaveTextContent(
+      'Atualizada pelo ge em 22/11',
+    );
+  });
 });
