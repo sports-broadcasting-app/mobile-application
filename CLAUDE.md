@@ -32,6 +32,9 @@ A React Native (Expo) mobile application that shows where Superliga volleyball m
 │   ├── entities/               # competition, team, match, session, broadcast
 │   ├── shared/                 # ui (AppText, Card, rows, sheets…), theme, api (snapshot contract, SQLite, queries, sync), lib, config
 │   └── test/                   # test helpers: utils (render with providers), fixtures, sqlite mock, setup
+├── index.ts                    # App entry: expo-router/entry + Android widget task handler (src/app/registerWidgets)
+├── targets/widget/             # iOS widgets (WidgetKit, Swift), linked by @bacons/apple-targets on prebuild
+├── scripts/build.ts            # yarn build:ios | build:android | build:apps: local store builds per version
 ├── scripts/collect.ts          # Collector entry point: writes onde-passa.json and the legacy superliga.json
 ├── scripts/source.ts           # SourceIO: network or saved pages for every collector
 ├── scripts/periodScores.ts     # engine for score APIs (apiSports/, bigBalls/ are providers)
@@ -181,6 +184,14 @@ node scripts/collect.ts out <dir-with-fixtures> # offline (fixturesIO in scripts
                                                # {slug}-agenda-YYYY-MM-DD.json (ge agenda GraphQL answer per date, f1-agenda-…)
 ```
 
+## Home-screen widgets
+
+- **What:** "Jogos de hoje" (iOS small/medium/large, Android 4×2 resizable) and "Seu time" (iOS small + lock-screen rectangular, Android 2×2): the day's games and sessions of the followed competitions with the channel, live by data or by the clock, a favorite's next game. Taps open deep links (`where-to-watch://match/<id>`, `/grand-prix/<id>`).
+- **Data:** the widgets never read SQLite or the network. `src/features/home-widget/model/useWidgetSync.ts` (mounted by `src/app/WidgetSync.tsx`) builds a `WidgetPayload` (`lib/widgetPayload.ts`: today + 2 days, followed competitions, favorites flagged) whenever `dataVersion`, the followed list or a favorite changes, and hands it to `api/widgetBridge.{ios,android}.ts`. The widgets pick what is still ahead at their own clock: `visibleItems` / `nextFavorite` in TS, mirrored in `targets/widget/Payload.swift` (keep both in step).
+- **iOS:** WidgetKit extension in `targets/widget/` (`expo-target.config.js`, `index.swift`, `Widgets.swift`, `Payload.swift`), bundle id `<app>.widget`, iOS 17+. The payload is JSON under key `payload` in the App Group `group.com.diego-serrat.wheretowatch` (`ios.entitlements` in app.json, mirrored in the target config), written with `ExtensionStorage` and followed by `reloadWidget()`. Timeline entries at each start, end and midnight of the next 12 h; reload policy 30 min.
+- **Android:** `react-native-android-widget` (config plugin in app.json, widgets `OndePassaHoje` and `OndePassaTime`, previews in `assets/widget-preview/`). Widgets are JSX (`ui/AndroidWidgets.tsx`, palette and styles in `ui/widgetStyles.ts`, hex only); the app redraws them with `requestWidgetUpdate` and stores the payload in AsyncStorage (`@widget_payload`) for Android's own updates (`api/widgetTaskHandler.tsx`, registered headless in `index.ts`).
+- Native change: needs a store build (not OTA). EAS must create the extension's bundle id and App Group on the first iOS build (`eas credentials` or an interactive `eas build`).
+
 ## Commands
 
 ```bash
@@ -196,6 +207,9 @@ yarn lint:fix         # Run ESLint with auto-fix
 yarn format           # Format code with Prettier
 yarn format:check     # Check formatting without writing
 yarn type-check       # Run TypeScript type checking
+yarn build:ios        # Local store build: builds/app-store/<version>/onde-passa-<version>.ipa
+yarn build:android    # Local store build: builds/play-store/<version>/onde-passa-<version>.aab (--preview: test APK)
+yarn build:apps       # Both, one after the other
 ```
 
 ### EAS Build & Update

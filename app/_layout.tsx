@@ -13,6 +13,7 @@ import { SyncGate } from '@/app/SyncGate';
 import { AnimatedSplash } from '@/app/AnimatedSplash';
 import { OnboardingGate } from '@/app/OnboardingGate';
 import { NotificationResponder } from '@/app/NotificationResponder';
+import { WidgetSync } from '@/app/WidgetSync';
 import { configureNotifications } from '@/features/reminders/api/notifications';
 
 // AnimatedSplash hides the native splash once it can take over seamlessly.
@@ -73,6 +74,7 @@ export default function RootLayout() {
                         <OnboardingGate>
                           <RootStack />
                           <NotificationResponder />
+                          <WidgetSync />
                           <AdsStarter />
                         </OnboardingGate>
                       </SyncGate>

@@ -12,6 +12,11 @@
       "bundleIdentifier": "com.diego-serrat.wheretowatch",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.diego-serrat.wheretowatch"
+        ]
       }
     },
     "android": {
@@ -147,7 +152,40 @@
           }
         }
       ],
-      "./plugins/withGradleMemory"
+      "./plugins/withGradleMemory",
+      "@bacons/apple-targets",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "OndePassaHoje",
+              "label": "Jogos de hoje",
+              "description": "Os jogos do dia das suas competições, com o canal.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "400dp",
+              "maxResizeHeight": "400dp",
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview/hoje.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "OndePassaTime",
+              "label": "Seu time",
+              "description": "O próximo jogo do seu time, ou o placar ao vivo.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/widget-preview/time.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ]
   }
 }

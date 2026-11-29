@@ -161,3 +161,9 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 ## F1 standings shown (PR #62)
 
 - `Ranking.updatedAt` (ISO) is kept by `toRanking` (guards.ts) and shown by `RankingsList` under the table chips as "Atualizada pelo ge em dd/mm" (`formatDayMonth` in `src/shared/lib/date.ts`): ge updates the F1 tables by hand. The F1 notice in Classificação stays only while the file has no `rankings`.
+
+## Home-screen widgets: the JS side (PR #63)
+
+- `src/features/home-widget/`: `lib/widgetPayload.ts` (`buildWidgetPayload`, `widgetWindow` today+2 days, `visibleItems`, `nextFavorite`, `isLive` by status or clock with per-sport lengths, `toWidgetPayload` guard), `lib/widgetText.ts` (`dayLabel`, `whenLabel`, `WIDGET_SCHEME`), `model/useWidgetSync.ts` (rewrites on `dataVersion`, `followed`, `favorites`), `api/widgetBridge.ts` (web/test no-op) / `.ios.ts` (`ExtensionStorage`, App Group) / `.android.ts` (AsyncStorage `@widget_payload` + `requestWidgetUpdate`), `api/widgetTaskHandler.tsx`, `ui/AndroidWidgets.tsx` + `ui/widgetStyles.ts` (hex palette as data; styles built in the .ts so the .tsx has no inline literals).
+- Entry is `index.ts` (`expo-router/entry` + `src/app/registerWidgets(.android).ts`); `WidgetSync` is mounted next to `NotificationResponder` in `app/_layout.tsx`.
+- Tests: `widgetPayload.test.ts`, `widgetText.test.ts`, `ui/AndroidWidgets.test.tsx` (uses the library's `buildWidgetTree` through `jest.requireActual`).

@@ -48,3 +48,9 @@ cd ios && pod install
 ## Report back
 
 What you ran, what you saw (attach the screenshot path), and whether the fix lives in `app.json`/a plugin (it survives prebuild) or needs a native build.
+
+## Widgets (WidgetKit, PR pending)
+
+- `targets/widget/` is linked by `@bacons/apple-targets` on `expo prebuild` (target `OndePassaWidget`, bundle id `com.diego-serrat.wheretowatch.widget`, deployment 17.0, colors as colorsets, `AppLogo` image from assets/icon.png). Kinds: `JogosDeHoje` (systemSmall/Medium/Large) and `SeuTime` (systemSmall, accessoryRectangular). Data: `UserDefaults(suiteName: "group.com.diego-serrat.wheretowatch")` key `payload` (JSON), decoded in `Payload.swift`.
+- App Group entitlement on the app (`ios.entitlements` in app.json) and on the target (config mirrors it). First store build: EAS must register the extension id and the App Group capability (interactive `eas build` or `eas credentials`).
+- Checked on the iPhone 17 Pro Max simulator with `npx expo prebuild -p ios --clean` + `npx expo run:ios --no-bundler`.
