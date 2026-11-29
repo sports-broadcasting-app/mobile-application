@@ -6,6 +6,7 @@ import { SegmentedChips } from '@/shared/ui/SegmentedChips';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import type { Ranking, RankingRow } from '@/shared/api/snapshot';
 import { spacing, touchTarget } from '@/shared/theme/designTokens';
+import { formatDayMonth } from '@/shared/lib/date';
 
 /** "1º, Lando Norris, McLaren, 408 pontos, 7 vitórias". */
 export function describeRankingRow(row: RankingRow): string {
@@ -51,6 +52,17 @@ export function RankingsList({ rankings }: { rankings: Ranking[] }) {
           onSelect={setPicked}
           scrollable
         />
+      ) : null}
+      {ranking.updatedAt ? (
+        // ge updates the F1 tables by hand, hours after a race.
+        <AppText
+          variant="caption"
+          tone="tertiary"
+          testID="rankings-updated"
+          style={styles.updated}
+        >
+          {`Atualizada pelo ge em ${formatDayMonth(ranking.updatedAt)}`}
+        </AppText>
       ) : null}
       <Card style={styles.table}>
         <TouchableOpacity
@@ -162,6 +174,9 @@ export function RankingsList({ rankings }: { rankings: Ranking[] }) {
 const styles = StyleSheet.create({
   container: {
     gap: spacing.sm,
+  },
+  updated: {
+    marginHorizontal: spacing.lg,
   },
   table: {
     marginHorizontal: spacing.lg,

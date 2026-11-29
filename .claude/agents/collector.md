@@ -118,6 +118,13 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 - `oldBuilds.ts` got the frozen 1.5 reader (series need `sessions`; a known slug among competitions and series). 1.6 keeps competitions by sport, so new slugs are fine for it.
 - Check: `yarn jest scripts`; `scripts/source.test.ts` runs a second league (`serie-b`) and a refused cup through in-memory pages.
 
+## F1 standings from ge (PR #62)
+
+- ge has no table service for motorsport. Its standings are the article "F1 2026: tabela de classificação do campeonato atualizada" (linked from `https://ge.globo.com/motor/formula-1/`) with two Flourish embeds the newsroom updates by hand: `data-src="visualisation/27936407"` (sheet `pilotos`: `posicao`, `name`, `equipe`, `points`, plus `contry`, `photo`, `ordem` not copied) and `27936499` (sheet `construtores`: `posicao`, `name`, `points`, `logotipo` not copied). Each embed (`https://flo.uri.sh/visualisation/<id>/embed`) has `_Flourish_data = {...}` and `_Flourish_data_timestamps = {sheet:{last_updated:new Date(ms)}}` in a script; `readAssigned` turns `new Date(ms)` into a number before parsing. Points are text, half points with a comma.
+- `scripts/motor/geStandings.ts`: `findStandingsArticle(html, season)` (link with `tabela-de-classificacao`, preferring `-<season>-`), `findTables`, `parseTable` (throws on unknown sheets or < 5 rows), `shouldAskStandings` (full runs; live runs only within 12 h after a race/sprint start and 1 h after the last ask, `sourceChecks['ge-standings']`), `addGeStandings` (drivers then teams; any failure keeps `previous.rankings` and returns a `::warning`). Wired in the motorsport source of `scripts/collect.ts` after `collectMotorSeries`; 4 requests (page, article, 2 embeds).
+- Checked on 2026-11-29: 25 drivers (Antonelli 402) and 11 teams (Mercedes 666), both last updated 22/11 (after Las Vegas). ge updates hours after a race, so the app shows "Atualizada pelo ge em dd/mm".
+- Flourish's robots.txt (public.flourish.studio) disallows ClaudeBot: never fetch Flourish from a session; tests build the pages in memory (`scripts/motor/geStandings.test.ts`).
+
 ## Checking your work
 
 ```bash

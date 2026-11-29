@@ -17,9 +17,20 @@ export interface MotorSeries {
    * of their championship name ("Grande Prêmio do Catar - Fórmula 1").
    */
   modality: string;
+  /**
+   * The ge page that links the drivers' and constructors' standings
+   * (`geStandings.ts`). Without it the series has no table in the app.
+   */
+  standingsPage?: string;
 }
 
 /** Every motorsport series collected, in display order. */
 export const MOTOR_SERIES: MotorSeries[] = [
-  { slug: 'f1', name: 'Fórmula 1', label: 'F1', modality: 'Fórmula 1' },
+  {
+    slug: 'f1',
+    name: 'Fórmula 1',
+    label: 'F1',
+    modality: 'Fórmula 1',
+    standingsPage: 'https://ge.globo.com/motor/formula-1/',
+  },
 ];

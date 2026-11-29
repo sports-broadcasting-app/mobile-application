@@ -37,6 +37,12 @@ export function formatShortDay(date: Date): string {
   return `${WEEKDAYS[date.getDay()]} ${date.getDate()}`;
 }
 
+/** "22/11": day and month of an instant, in local time. */
+export function formatDayMonth(isoDate: string): string {
+  const date = new Date(isoDate);
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+}
+
 export function formatMatchDate(isoDate: string): string {
   return `${formatDay(new Date(isoDate))} - ${formatTime(isoDate)}`;
 }

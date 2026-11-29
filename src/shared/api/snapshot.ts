@@ -161,6 +161,11 @@ export interface Ranking {
   /** As the app shows it: "Pilotos", "Equipes", "Pilotos · Hypercar". */
   title: string;
   rows: RankingRow[];
+  /**
+   * When the source last changed the table (ISO instant). ge updates the
+   * F1 tables by hand, hours after a race: the app says when.
+   */
+  updatedAt?: string;
 }
 
 /** A club in a transfer. `teamId` is null for clubs outside the competition. */
