@@ -187,7 +187,8 @@ export async function collectFootballLeague(
   const matches = rounds
     .map((entry) => entry.match)
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-  const season = page.editionName.match(/\d{4}/)?.[0] ?? String(now);
+  const season =
+    page.editionName.match(/\d{4}/)?.[0] ?? String(new Date(now).getFullYear());
 
   return {
     slug,

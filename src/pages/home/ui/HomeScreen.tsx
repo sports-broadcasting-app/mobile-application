@@ -26,6 +26,7 @@ import { ViewToggle } from './ViewToggle';
 import { WatchSheet } from '@/features/watch-match/ui/WatchSheet';
 import { SegmentedChips } from '@/shared/ui/SegmentedChips';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
+import { useSeasonCompetitions } from '@/entities/competition/model/useSeasonCompetitions';
 import { useSync } from '@/shared/api/sync/SyncContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { useHomeDay } from '../model/useHomeDay';
@@ -69,15 +70,10 @@ export default function HomeScreen() {
   const { lastSyncAt, refreshing, refreshFailed, refresh } = useSync();
   const teamsById = useTeamsById();
   const [offset, setOffset] = useState(0);
-  const {
-    filter,
-    setFilter,
-    followed,
-    followedSports,
-    followedIn,
-    news,
-    answerNews,
-  } = useCompetition();
+  const { setFilter, news, answerNews } = useCompetition();
+  // Only competitions in season: a finished one leaves until the next.
+  const { filter, followed, followedSports, followedIn } =
+    useSeasonCompetitions();
   const [editing, setEditing] = useState(false);
   // Match whose "where to watch" sheet is open; null keeps it closed.
   const [selected, setSelected] = useState<Match | null>(null);

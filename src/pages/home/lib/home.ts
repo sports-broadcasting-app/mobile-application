@@ -11,6 +11,7 @@ import {
   isCompetitionSlug,
 } from '@/shared/config/competitions';
 import { formatWeekend } from '@/entities/session/lib/sessions';
+import { sportChips } from '@/entities/competition/lib/sportChips';
 
 /** The rules of the Jogos screen, apart from what draws them. */
 
@@ -148,12 +149,7 @@ export function chipRow(
     ? own.map((slug) => ({ value: slug, label: getCompetition(slug).label }))
     : [
         { value: 'todos', label: 'Todos' },
-        ...followedSports.map((each) => {
-          const [only, ...others] = followedIn(each);
-          return only && others.length === 0
-            ? { value: only, label: getCompetition(only).label, sport: each }
-            : { value: each, label: getSport(each).name, sport: each };
-        }),
+        ...sportChips(followedSports, followedIn),
       ];
   return {
     options,

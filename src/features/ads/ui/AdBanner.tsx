@@ -6,20 +6,19 @@ import {
   TestIds,
 } from 'react-native-google-mobile-ads';
 import { useAds } from '../model/AdsContext';
-import { BANNER_UNIT_IDS } from '../config/ads';
-import { IS_STORE_BUILD } from '@/shared/config/buildInfo';
+import { ADS_MODE, BANNER_UNIT_IDS } from '../config/ads';
 import { spacing } from '@/shared/theme/designTokens';
 
 // Real ads only in store builds: tapping a real ad in development or on a
 // preview build counts as invalid traffic and can get the AdMob account banned.
-const USE_REAL_ADS = IS_STORE_BUILD;
-
-const UNIT_ID = USE_REAL_ADS
-  ? Platform.select({
-      ios: BANNER_UNIT_IDS.ios,
-      default: BANNER_UNIT_IDS.android,
-    })
-  : TestIds.ADAPTIVE_BANNER;
+// Those builds show no ads at all (ADS_MODE 'off'), or Google's test banner.
+const UNIT_ID =
+  ADS_MODE === 'real'
+    ? Platform.select({
+        ios: BANNER_UNIT_IDS.ios,
+        default: BANNER_UNIT_IDS.android,
+      })
+    : TestIds.ADAPTIVE_BANNER;
 
 // Anchored adaptive: full width with a short fixed height (a strip). It lives at
 // the end of the scrolling content, above the space the tab screens leave for
@@ -30,7 +29,7 @@ export function AdBanner() {
   const { adsReady } = useAds();
   const [failed, setFailed] = useState(false);
 
-  if (!adsReady || failed) return null;
+  if (ADS_MODE === 'off' || !adsReady || failed) return null;
 
   return (
     <View style={styles.container} testID="ad-banner">

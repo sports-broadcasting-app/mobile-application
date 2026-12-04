@@ -8,6 +8,7 @@ import {
   getMatch,
   getMatchesBetween,
   getNextMatches,
+  getSeasonActivity,
   getStandings,
   getTeams,
   getTransfers,
@@ -22,6 +23,7 @@ import {
   buildSnapshot,
   finishedMatch,
   homeTeam,
+  raceSessions,
   scheduledMatch,
   transfers,
 } from '@/test/fixtures';
@@ -267,5 +269,37 @@ describe('database', () => {
     });
     await markSynced(9500, null);
     expect((await getSyncState()).etag).toBeNull();
+  });
+
+  it('tells per competition its latest start and what is left to play', async () => {
+    const later = {
+      ...finishedMatch,
+      id: '102',
+      startsAt: '2026-11-09T00:30:00+01:00',
+    };
+    const snapshot = buildSnapshot([scheduledMatch, finishedMatch, later]);
+    await saveSnapshot(
+      {
+        ...snapshot,
+        competitions: [
+          ...snapshot.competitions,
+          buildF1Series(
+            raceSessions.map((session) => ({ ...session, status: 'finished' })),
+          ),
+        ],
+      },
+      { syncedAt: 3000, key: 'k3000', etag: null },
+    );
+    const activity = await getSeasonActivity();
+    expect(activity).toContainEqual({
+      competition: 'masculina',
+      lastStartMs: Date.parse('2026-11-09T00:30:00+01:00'),
+      pending: 1,
+    });
+    const f1 = activity.find((row) => row.competition === 'f1');
+    expect(f1?.pending).toBe(0);
+    expect(f1?.lastStartMs).toBe(
+      Math.max(...raceSessions.map((session) => Date.parse(session.startsAt))),
+    );
   });
 });

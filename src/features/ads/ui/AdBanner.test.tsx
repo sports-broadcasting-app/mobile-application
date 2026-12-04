@@ -3,6 +3,14 @@ import { AdsConsent } from 'react-native-google-mobile-ads';
 import { AdBanner } from './AdBanner';
 import { AdsProvider, AdsStarter } from '../model/AdsContext';
 
+let mockMode = 'test';
+jest.mock('../config/ads', () => ({
+  BANNER_UNIT_IDS: { ios: 'ios-unit', android: 'android-unit' },
+  get ADS_MODE() {
+    return mockMode;
+  },
+}));
+
 const getConsentInfo = AdsConsent.getConsentInfo as jest.Mock;
 
 function renderWithAds() {
@@ -16,10 +24,20 @@ function renderWithAds() {
 
 describe('AdBanner', () => {
   beforeEach(() => {
+    mockMode = 'test';
     getConsentInfo.mockResolvedValue({ canRequestAds: true });
   });
 
-  it('shows a test banner outside store builds once ads are ready', async () => {
+  it('shows nothing and asks nothing in test builds (ads off)', async () => {
+    mockMode = 'off';
+    (AdsConsent.gatherConsent as jest.Mock).mockClear();
+    renderWithAds();
+    await act(async () => {});
+    expect(screen.queryByTestId('ad-banner')).toBeNull();
+    expect(AdsConsent.gatherConsent).not.toHaveBeenCalled();
+  });
+
+  it('shows the test banner when asked for, once ads are ready', async () => {
     renderWithAds();
     const banner = await screen.findByTestId('banner-ad');
     expect(banner.props.unitId).toBe('test-adaptive-banner');

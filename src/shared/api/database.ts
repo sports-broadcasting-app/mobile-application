@@ -531,6 +531,34 @@ export async function getTeams(competition?: CompetitionSlug): Promise<Team[]> {
   return teams.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Where a competition's season stands, from its saved games or sessions. */
+export interface SeasonActivity {
+  competition: CompetitionSlug;
+  /** Start of its latest game or session. */
+  lastStartMs: number;
+  /** Games or sessions still to play (scheduled or live). */
+  pending: number;
+}
+
+/** One row per competition with games or sessions saved. */
+export async function getSeasonActivity(): Promise<SeasonActivity[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SeasonActivity>(
+    `SELECT competition, MAX(startsAtMs) AS lastStartMs,
+        SUM(json_extract(payload, '$.status') IN ('scheduled', 'live')) AS pending
+      FROM matches GROUP BY competition
+      UNION ALL
+      SELECT competition, MAX(startsAtMs) AS lastStartMs,
+        SUM(json_extract(payload, '$.status') IN ('scheduled', 'live')) AS pending
+      FROM sessions GROUP BY competition`,
+  );
+  return rows.map(({ competition, lastStartMs, pending }) => ({
+    competition,
+    lastStartMs: Number(lastStartMs),
+    pending: Number(pending),
+  }));
+}
+
 /** The competitions of the saved file, in its order. */
 export async function getCompetitionRecords(): Promise<CompetitionRecord[]> {
   const db = await getDb();

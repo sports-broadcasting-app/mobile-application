@@ -45,4 +45,13 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
     // 20 teams; the last 3 go down.
     cuts: [{ after: 17, label: 'Rebaixamento', below: true }],
   },
+  {
+    slug: 'la-liga',
+    name: 'La Liga',
+    label: 'La Liga',
+    pageUrl:
+      'https://ge.globo.com/futebol/futebol-internacional/futebol-espanhol/',
+    // 20 teams; the last 3 go down.
+    cuts: [{ after: 17, label: 'Rebaixamento', below: true }],
+  },
 ];

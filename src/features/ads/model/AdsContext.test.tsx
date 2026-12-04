@@ -5,6 +5,13 @@ import { startAds } from '../api/ads';
 
 jest.mock('../api/ads', () => ({ startAds: jest.fn() }));
 
+let mockMode = 'test';
+jest.mock('../config/ads', () => ({
+  get ADS_MODE() {
+    return mockMode;
+  },
+}));
+
 const mockStartAds = startAds as jest.Mock;
 
 function Ready() {
@@ -16,6 +23,7 @@ describe('AdsProvider and AdsStarter', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockMode = 'test';
     onChange = undefined;
     jest.spyOn(AppState, 'addEventListener').mockImplementation(((
       _type: string,
@@ -48,6 +56,19 @@ describe('AdsProvider and AdsStarter', () => {
     );
     expect(await screen.findByText('ready')).toBeTruthy();
     expect(mockStartAds).toHaveBeenCalledTimes(1);
+  });
+
+  it('never starts ads in test builds (ads off)', async () => {
+    mockMode = 'off';
+    render(
+      <AdsProvider>
+        <AdsStarter />
+        <Ready />
+      </AdsProvider>,
+    );
+    await act(async () => onChange?.('active'));
+    expect(mockStartAds).not.toHaveBeenCalled();
+    expect(screen.getByText('waiting')).toBeTruthy();
   });
 
   it('tries again when the app comes back to the foreground', async () => {
