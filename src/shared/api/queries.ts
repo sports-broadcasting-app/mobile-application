@@ -10,6 +10,7 @@ import {
   getNextMatches,
   getNextSessions,
   getRankings,
+  getSeasonActivity,
   getSessionsBetween,
   getStandings,
   getTeams,
@@ -177,4 +178,13 @@ export function useEventDays(
     () => new Set((data ?? []).map((ms) => getDayBounds(new Date(ms)).start)),
     [data],
   );
+}
+
+/** Per competition, its latest game and how many are still to play. */
+export function useSeasonActivity() {
+  const { dataVersion } = useSync();
+  return useQuery({
+    queryKey: ['seasonActivity', dataVersion],
+    queryFn: getSeasonActivity,
+  });
 }

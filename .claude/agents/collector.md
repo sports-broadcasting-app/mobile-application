@@ -125,6 +125,12 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 - Checked on 2026-11-29: 25 drivers (Antonelli 402) and 11 teams (Mercedes 666), both last updated 22/11 (after Las Vegas). ge updates hours after a race, so the app shows "Atualizada pelo ge em dd/mm".
 - Flourish's robots.txt (public.flourish.studio) disallows ClaudeBot: never fetch Flourish from a session; tests build the pages in memory (`scripts/motor/geStandings.test.ts`).
 
+## La Liga (PR #NUM)
+
+- One entry in `FOOTBALL_LEAGUES` (`la-liga`, page `https://ge.globo.com/futebol/futebol-internacional/futebol-espanhol/`, cut after 17: 20 teams, 3 go down), no code change. Probe on 2026-12-04 (scratch script calling `collectFootballLeague` with `networkIO`, ge only; never the full `collect.ts` from a session, it reads the CBV): "Pontos Corridos", edition "Campeonato Espanhol 2026/27", 20 teams, 379 matches (141 finished), standings (Barcelona 42). ge gives no broadcaster for it (ESPN/Disney+ in Brazil are not Globo partners), so its games show "Transmissão a definir" unless curated in `broadcasts.json`.
+- `collectFootballLeague`: the `season` fallback (edition name without a year) was `String(now)`, a timestamp; now the year of `now`.
+- The end of a season is decided in the app (`endedCompetitions`), not here: a finished league stays published, and ge switching its page to the next edition brings the new season in with no change.
+
 ## Checking your work
 
 ```bash

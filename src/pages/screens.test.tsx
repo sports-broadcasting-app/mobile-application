@@ -13,6 +13,7 @@ import {
   getMatch,
   getMatchesBetween,
   getNextMatches,
+  getSeasonActivity,
   getStandings,
   getTeams,
   getTransfers,
@@ -57,6 +58,7 @@ jest.mock('@/shared/api/database', () => ({
   getGrandPrix: jest.fn(async () => []),
   getUpcomingSessions: jest.fn(async () => []),
   getStandings: jest.fn(async () => []),
+  getSeasonActivity: jest.fn(async () => []),
   getRankings: jest.fn(async () => []),
   getTeams: jest.fn(async () => []),
   getTransfers: jest.fn(async () => []),
@@ -79,6 +81,7 @@ beforeEach(() => {
   });
   (getTeams as jest.Mock).mockResolvedValue([homeTeam, awayTeam]);
   (getFavorites as jest.Mock).mockResolvedValue({});
+  (getSeasonActivity as jest.Mock).mockResolvedValue([]);
   mockDayMatches([]);
   (getNextMatches as jest.Mock).mockResolvedValue([]);
   (getTransfers as jest.Mock).mockResolvedValue([]);
@@ -235,6 +238,19 @@ describe('HomeScreen', () => {
     (AsyncStorage.getItem as jest.Mock).mockImplementation(async () => null);
   });
 
+  it('leaves a competition out of the chips once its season is over', async () => {
+    (getSeasonActivity as jest.Mock).mockResolvedValue([
+      {
+        competition: 'serie-a',
+        lastStartMs: Date.now() - 3 * 24 * 60 * 60 * 1000,
+        pending: 0,
+      },
+    ]);
+    render(<HomeScreen />);
+    await waitFor(() => expect(screen.queryByText('Brasileirão')).toBeNull());
+    expect(screen.getByText('Vôlei')).toBeTruthy();
+  });
+
   it('edits the followed competitions from the chips', async () => {
     render(<HomeScreen />);
     fireEvent.press(await screen.findByTestId('edit-competitions'));
@@ -274,8 +290,28 @@ describe('StandingsScreen', () => {
     );
     render(<StandingsScreen />);
     expect(await screen.findByTestId('standing-row-2')).toBeTruthy();
+    // One chip per sport, as on the Home: Vôlei opens the Superligas.
+    expect(screen.queryByText('Superliga F')).toBeNull();
+    fireEvent.press(screen.getByText('Vôlei'));
     fireEvent.press(screen.getByText('Superliga F'));
     await waitFor(() => expect(getStandings).toHaveBeenCalledWith('feminina'));
+    expect(screen.getByText('Superliga Feminina')).toBeTruthy();
+    // ‹ goes back to the sports, the table stays.
+    fireEvent.press(screen.getByTestId('standings-chips-back'));
+    expect(screen.queryByText('Superliga M')).toBeNull();
+    expect(screen.getByText('Brasileirão')).toBeTruthy();
+    expect(screen.getByText('Superliga Feminina')).toBeTruthy();
+  });
+
+  it('leaves out a competition whose season is over', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    (getSeasonActivity as jest.Mock).mockResolvedValue([
+      { competition: 'serie-a', lastStartMs: Date.now() - 3 * day, pending: 0 },
+      { competition: 'masculina', lastStartMs: Date.now() + day, pending: 4 },
+    ]);
+    render(<StandingsScreen />);
+    await waitFor(() => expect(screen.queryByText('Brasileirão')).toBeNull());
+    expect(screen.getByText('Vôlei')).toBeTruthy();
   });
 
   it('links to transfers only when there are some', async () => {
