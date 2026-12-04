@@ -24,7 +24,7 @@
     "@bacons/apple-targets": "^5.0.0",
     "@expo/metro-runtime": "~58.0.17",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@tanstack/react-query": "^5.108.2",
+    "@tanstack/react-query": "^5.108.4",
     "expo": "~58.0.26",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",
