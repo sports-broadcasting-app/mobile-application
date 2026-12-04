@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { AppState } from 'react-native';
 import { startAds } from '../api/ads';
+import { ADS_MODE } from '../config/ads';
 
 interface AdsContextValue {
   adsReady: boolean;
@@ -39,7 +40,8 @@ export function AdsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const start = useCallback(() => {
-    if (running.current) return;
+    // Test builds: no SDK, no consent form, no tracking prompt.
+    if (ADS_MODE === 'off' || running.current) return;
     running.current = true;
     startAds()
       .then((ready) => {
