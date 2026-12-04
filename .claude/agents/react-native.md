@@ -168,7 +168,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 - Entry is `index.ts` (`expo-router/entry` + `src/app/registerWidgets(.android).ts`); `WidgetSync` is mounted next to `NotificationResponder` in `app/_layout.tsx`.
 - Tests: `widgetPayload.test.ts`, `widgetText.test.ts`, `ui/AndroidWidgets.test.tsx` (uses the library's `buildWidgetTree` through `jest.requireActual`).
 
-## End of season and Classificação chips (PR #NUM)
+## End of season and Classificação chips (PR #68)
 
 - Problem: the Brasileirão 2026 ended on 02/12 (380 games finished) but stayed on the Home chips and in Classificação until next season. A calendar-year rule is wrong (Premier League, La Liga, NBA, NFL and Superligas cross the year; the Brasileirão ends before it).
 - `getSeasonActivity()` (`src/shared/api/database.ts`): per competition `MAX(startsAtMs)` and `SUM(status IN ('scheduled','live'))`, from `matches` and `sessions` (UNION ALL, summed in JS); `useSeasonActivity()` (queries.ts, keyed by `dataVersion`). `src/entities/competition/lib/season.ts`: `endedCompetitions(activity, now)` (nothing pending and last start older than `SEASON_GRACE_MS`, 2 days; a competition with no rows is never ended), `inSeason(followed, ended)` (falls back to all followed when every one ended), `seasonFilter(filter, shown)` (Home filter on an ended competition → `todos`; a sport down to one → that competition).
@@ -176,7 +176,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 - Classificação chips: `standingsChipRow(competition, open, sports, competitionsOf)` (`src/pages/standings/lib/standingsChips.ts`) mirrors the Home row: sport chips from `sportChips` (`src/entities/competition/lib/sportChips.ts`, now shared with `chipRow`); a sport with 2+ opens `‹ · its competitions` on the one in view or its first (`open` is local state); the picked one again or ‹ (`standings-chips-back`) closes. A table is always shown, so there is no "Todos".
 - Tests: `season.test.ts`, `standingsChips.test.ts`, `database.test.ts` (activity), `screens.test.tsx` (Vôlei opens the Superligas and ‹ goes back; an ended Brasileirão leaves Home and Classificação; `getSeasonActivity` is reset in `beforeEach`). Checked on the Pixel 6a emulator, with the grace shortened to 1 day only while capturing (Brasileirão gone, row Vôlei · Premier League · NFL · NBA).
 
-## No ads outside store builds (PR #NUM)
+## No ads outside store builds (PR #68)
 
 - Problem: development and preview builds showed Google's test banner and, before it, the UMP consent form and the iOS tracking prompt, on every test install.
 - `ADS_MODE` (`src/features/ads/config/ads.ts`, `adsMode(storeBuild, testAds)`): `real` when `IS_STORE_BUILD` (`!__DEV__` and EAS channel `production`), `test` when `EXPO_PUBLIC_TEST_ADS=1` (`.env.development.local` locally, or the EAS env var on `preview`), `off` otherwise. `off`: `AdsProvider.start` returns before `startAds` (no consent, no ATT, no SDK init) and `AdBanner` renders nothing.
