@@ -163,6 +163,7 @@ export function TabBarButton({
             inactiveColor={colors.controlText}
             activeColor={colors.primary}
             hole={lensColor(colors.primarySoft, colors.surface)}
+            paper={colors.controlBg}
           />
         </View>
         <Animated.View

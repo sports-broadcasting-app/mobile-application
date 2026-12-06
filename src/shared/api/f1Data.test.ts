@@ -1,5 +1,4 @@
 import {
-  getEventStarts,
   getGrandPrix,
   getNextSessions,
   getSessionsBetween,
@@ -68,9 +67,6 @@ describe('Formula 1 in the snapshot', () => {
         await getUpcomingSessions(['f1'], ['race', 'qualifying'], friday, 10)
       ).map((s) => s.kind),
     ).toEqual(['qualifying', 'race']);
-    expect(await getEventStarts(friday, saturday, ['f1'])).toEqual([
-      Date.parse(raceSessions[0]!.startsAt),
-    ]);
   });
 });
 

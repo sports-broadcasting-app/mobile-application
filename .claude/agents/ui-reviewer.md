@@ -39,7 +39,7 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 
 ## Blocks added with Formula 1 (PR #46)
 
-- `DayStrip` (week strip, `day-<offset>` test ids, dot = `primary`, selected day `primary`/`onPrimary`), `GrandPrixCard` (a weekend in the day list: no "×", one row per session, `BroadcasterPill`), `NewsCard` (a new competition, `primarySoft` with `primary` border, two `Button`s), `SessionRemindersSheet` (`ThemedSwitch` per session kind), `SegmentedChips` options with `sport` draw a `SportIcon` in the chip's text color. The flag icon (`automobilismo`) follows the sport icon rules: 2 pt stroke, filled = solid cloth with knocked-out squares.
+- `DateSwitcher` (Jogos header, right: play-shaped arrows `day-previous`/`day-next` in `primary`, `textTertiary` at the ends, 24 × 32 with hitSlop to 44; the day `day-today` as `heading` 22 heavy over `meta` date, both `capped`), `GrandPrixCard` (a weekend in the day list: no "×", one row per session, `BroadcasterPill`), `NewsCard` (a new competition, `primarySoft` with `primary` border, two `Button`s), `SessionRemindersSheet` (`ThemedSwitch` per session kind), `SegmentedChips` options with `sport` draw a `SportIcon` in the chip's text color. The flag icon (`automobilismo`) follows the sport icon rules: 2 pt stroke, filled = solid cloth with knocked-out squares.
 - Tiny circles (under ~8 pt) are drawn with `react-native-svg`, not a `View` with `borderRadius`: Android 17 drew the strip's 6 pt dot as a square even with `radius.pill` (seen on the Pixel 6a emulator, PR #46). A scrollable `SegmentedChips` row scrolls the selected chip into view (it could sit past the edge when picked from the other tab). The Home has one chip row: a sport with 2+ competitions swaps it for them, led by a 36 pt round back chip (`surfaceAlt`, `controlBorder`, `chevron-left`, hitSlop to 44, label "Voltar para todos os esportes"); never a second row (PR #49).
 
 ## Glass tab bar (PR #56)
@@ -65,6 +65,10 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 ## Motorsport standings (PR #61)
 
 - `RankingsList`: the clubs' table look for drivers and teams (position `caption` secondary 26 wide, name `body` with the team as `caption` secondary under it, `V` `caption` secondary 30, `PTS` `labelStrong` 42, rows `minHeight` 44), `SegmentedChips` per table when there are several, header tap shows the legend on `surfaceAlt`. All text `capped`.
+
+## Reminders bell (PR #70)
+
+- `ReminderBell` is the leading icon of the reminders `SwitchRow`: a 34 pt well like the sport rows, outline bell in `textSecondary` when off, filled `primary` with sound marks on `primarySoft` when on (no slash). Its motion runs only on a user flip and respects "Reduce motion". The row's detail stays one short line.
 
 ## Report
 

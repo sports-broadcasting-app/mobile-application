@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
+  Animated,
+  Easing,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,7 +15,8 @@ import { AdBanner } from '@/features/ads/ui/AdBanner';
 import { AppText } from '@/shared/ui/AppText';
 import { CompetitionsSheet } from '@/features/follow-competitions/ui/CompetitionsSheet';
 import { AgendaList } from './AgendaList';
-import { DayStrip } from './DayStrip';
+import { DateSwitcher } from './DateSwitcher';
+import { useDayTransition } from '../model/useDayTransition';
 import { GrandPrixCard } from './GrandPrixCard';
 import { IconButton } from '@/shared/ui/IconButton';
 import { MatchCard } from './MatchCard';
@@ -35,7 +38,6 @@ import { useNextSessions, useTeamsById } from '@/shared/api/queries';
 import { Match } from '@/shared/api/snapshot';
 import { getCompetition } from '@/shared/config/competitions';
 import {
-  formatDay,
   formatRelativeSync,
   formatTime,
   getDayBounds,
@@ -43,18 +45,12 @@ import {
 import {
   chipRow,
   describeNext,
-  homeTitle,
   onlySessions,
   scopeOf,
   sectionDetail,
 } from '../lib/home';
 import { groupByGrandPrix } from '@/entities/session/lib/sessions';
-import {
-  iconSize,
-  radius,
-  spacing,
-  typography,
-} from '@/shared/theme/designTokens';
+import { iconSize, radius, spacing } from '@/shared/theme/designTokens';
 import { useTabBarSpace } from '@/shared/ui/GlassTabBar';
 
 /**
@@ -82,13 +78,34 @@ export default function HomeScreen() {
     () => scopeOf(filter, followed, followedIn),
     [filter, followed, followedIn],
   );
-  const { day, sections, isEmpty, eventDays, isFavoriteMatch } = useHomeDay(
+  const { sections, isEmpty, isFavoriteMatch } = useHomeDay(
     today,
     offset,
     filter,
     scope,
   );
   const chips = chipRow(filter, followedSports, followedIn);
+  // The splash on a day change: the list comes in from behind, as the date.
+  const transition = useDayTransition(offset);
+  const listMotion = {
+    opacity: transition.progress.interpolate({
+      inputRange: [0, 0.2, 0.75, 1],
+      outputRange: [0, 0, 1, 1],
+    }),
+    transform: [
+      {
+        translateX: transition.progress.interpolate({
+          inputRange: [0, 0.2, 1],
+          outputRange: [
+            -24 * transition.direction,
+            -24 * transition.direction,
+            0,
+          ],
+          easing: Easing.out(Easing.cubic),
+        }),
+      },
+    ],
+  };
   const [view, setView] = useHomeView();
   const now = Date.now();
   const agenda = useMemo(
@@ -137,17 +154,22 @@ export default function HomeScreen() {
       edges={['top']}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
+      {/* The tab already says Jogos: the day is the heading, on the left
+          with its arrows; the list style on the right. */}
       <View style={styles.header}>
-        <View style={styles.headerText}>
+        <View style={styles.headerDay}>
+          <DateSwitcher
+            today={today}
+            offset={offset}
+            onChange={setOffset}
+            transition={transition}
+          />
           <AppText
+            variant="caption"
+            tone="secondary"
+            style={styles.synced}
             numberOfLines={1}
-            // Screen titles are already large; uncapped they broke mid-word.
-            capped
-            style={styles.title}
           >
-            {homeTitle(filter)}
-          </AppText>
-          <AppText variant="caption" tone="secondary">
             {refreshFailed
               ? 'Sem conexão: mostrando dados salvos'
               : lastSyncAt !== null
@@ -158,12 +180,6 @@ export default function HomeScreen() {
         <ViewToggle value={view} onChange={setView} />
       </View>
 
-      <DayStrip
-        today={today}
-        selected={offset}
-        onSelect={setOffset}
-        eventDays={eventDays}
-      />
       <SegmentedChips
         // A new row starts scrolled to its beginning, back chip in view.
         key={chips.split ? chips.sport : 'sports'}
@@ -224,61 +240,59 @@ export default function HomeScreen() {
           />
         )}
 
-        <AppText variant="captionStrong" style={styles.dayLabel}>
-          {formatDay(day)}
-        </AppText>
-
-        {view === 'agenda' ? (
-          <AgendaList
-            agenda={agenda}
-            teamsById={teamsById}
-            isFavoriteMatch={isFavoriteMatch}
-            nowLabel={formatTime(new Date(now).toISOString())}
-            onMatch={setSelected}
-            onSession={(session) => openGrandPrix(session.grandPrixId)}
-          />
-        ) : (
-          sections.map((section) => (
-            <View key={section.key}>
-              {section.title !== '' && (
-                <SectionHeader
-                  title={section.title}
-                  testID={`section-${section.key}`}
-                  style={styles.sectionHeader}
-                  icon={
-                    section.favorite ? (
-                      <Icon
-                        name="star"
-                        size={iconSize.sm}
-                        color={colors.primary}
-                      />
-                    ) : undefined
-                  }
-                  detail={sectionDetail(section)}
-                />
-              )}
-              {section.matches.map((match) =>
-                renderMatch(match, Boolean(section.favorite)),
-              )}
-              {groupByGrandPrix(section.sessions).map((group) => (
-                <GrandPrixCard
-                  key={group.grandPrixId}
-                  grandPrix={group.grandPrix}
-                  circuit={group.circuit}
-                  sessions={group.sessions}
-                  onPress={() => openGrandPrix(group.grandPrixId)}
-                />
-              ))}
-            </View>
-          ))
-        )}
-        {isEmpty && (
-          <AppText variant="body" tone="secondary" style={styles.empty}>
-            {onlySessions(scope)
-              ? 'Nenhuma sessão neste dia'
-              : 'Nenhum jogo neste dia'}
-          </AppText>
-        )}
+        <Animated.View style={listMotion}>
+          {view === 'agenda' ? (
+            <AgendaList
+              agenda={agenda}
+              teamsById={teamsById}
+              isFavoriteMatch={isFavoriteMatch}
+              nowLabel={formatTime(new Date(now).toISOString())}
+              onMatch={setSelected}
+              onSession={(session) => openGrandPrix(session.grandPrixId)}
+            />
+          ) : (
+            sections.map((section) => (
+              <View key={section.key}>
+                {section.title !== '' && (
+                  <SectionHeader
+                    title={section.title}
+                    testID={`section-${section.key}`}
+                    style={styles.sectionHeader}
+                    icon={
+                      section.favorite ? (
+                        <Icon
+                          name="star"
+                          size={iconSize.sm}
+                          color={colors.primary}
+                        />
+                      ) : undefined
+                    }
+                    detail={sectionDetail(section)}
+                  />
+                )}
+                {section.matches.map((match) =>
+                  renderMatch(match, Boolean(section.favorite)),
+                )}
+                {groupByGrandPrix(section.sessions).map((group) => (
+                  <GrandPrixCard
+                    key={group.grandPrixId}
+                    grandPrix={group.grandPrix}
+                    circuit={group.circuit}
+                    sessions={group.sessions}
+                    onPress={() => openGrandPrix(group.grandPrixId)}
+                  />
+                ))}
+              </View>
+            ))
+          )}
+          {isEmpty && (
+            <AppText variant="body" tone="secondary" style={styles.empty}>
+              {onlySessions(scope)
+                ? 'Nenhuma sessão neste dia'
+                : 'Nenhum jogo neste dia'}
+            </AppText>
+          )}
+        </Animated.View>
 
         <AdBanner />
       </ScrollView>
@@ -317,26 +331,22 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'flex-start',
     flexDirection: 'row',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
+    justifyContent: 'space-between',
+    paddingBottom: spacing.sm,
+    paddingLeft: spacing.sm,
+    paddingRight: spacing.lg,
     paddingTop: spacing.md,
   },
-  headerText: {
-    flex: 1,
+  headerDay: {
+    alignItems: 'flex-start',
+    flexShrink: 1,
   },
-  title: {
-    fontSize: typography.size.title + 4,
-    fontWeight: typography.weight.heavy,
-    letterSpacing: -0.5,
+  synced: {
+    paddingLeft: spacing.sm,
   },
   content: {
     flexGrow: 1,
     paddingBottom: spacing.xxxl,
-  },
-  dayLabel: {
-    paddingBottom: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
   },
   sectionHeader: {
     paddingBottom: spacing.xs,

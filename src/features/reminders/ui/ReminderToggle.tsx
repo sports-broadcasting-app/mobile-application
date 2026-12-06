@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
@@ -6,10 +7,14 @@ import { useNotifications } from '../model/NotificationsContext';
 import { AppText } from '@/shared/ui/AppText';
 import { SwitchRow } from '@/shared/ui/SwitchRow';
 import { promptExactAlarms } from '../lib/exactAlarmPrompt';
+import { ReminderBell } from './ReminderBell';
 import { REMINDER_LEAD_MINUTES } from '../lib/reminders';
 import { spacing } from '@/shared/theme/designTokens';
 
-/** The in-app switch for the match reminders. */
+/**
+ * The in-app switch for the match reminders, behind the bell. The detail is
+ * short: which teams and F1 sessions it covers is the list right below.
+ */
 export function ReminderToggle() {
   const { favorites } = useFavorites();
   const { enabled, setEnabled, exactAlarms, requestExactAlarms } =
@@ -17,14 +22,13 @@ export function ReminderToggle() {
   const { followed } = useCompetition();
   const hasFavorite = Object.keys(favorites).length > 0;
   const followsF1 = followed.includes('f1');
-  const what = [
-    hasFavorite ? 'dos jogos dos seus times' : null,
-    followsF1 ? 'das sessões da F1 que você escolher' : null,
-  ]
-    .filter(Boolean)
-    .join(' e ');
+  const hasSomething = hasFavorite || followsF1;
+  // The bell rings only after a flip of the switch, not as the stored
+  // choice loads.
+  const [touched, setTouched] = useState(false);
 
   const onChange = async (next: boolean) => {
+    setTouched(true);
     const done = await setEnabled(next);
     if (done) {
       if (next && !exactAlarms) await promptExactAlarms(requestExactAlarms);
@@ -51,10 +55,11 @@ export function ReminderToggle() {
         label="Avisar antes dos jogos"
         labelVariant="bodyStrong"
         detail={
-          what
-            ? `${REMINDER_LEAD_MINUTES} minutos antes ${what}, com o canal que transmite`
-            : 'Escolha um time favorito abaixo para receber avisos'
+          hasSomething
+            ? `${REMINDER_LEAD_MINUTES} min antes, com o canal`
+            : 'Escolha um time para receber avisos'
         }
+        leading={<ReminderBell on={enabled} animate={touched} />}
         value={enabled}
         onValueChange={onChange}
         accessibilityLabel="Avisar antes dos jogos"
@@ -94,6 +99,8 @@ const styles = StyleSheet.create({
   },
   notice: {
     paddingBottom: spacing.md,
-    paddingHorizontal: spacing.lg,
+    // Under the text, past the 34 pt bell and the row's gap.
+    paddingLeft: spacing.lg + 34 + spacing.md,
+    paddingRight: spacing.lg,
   },
 });

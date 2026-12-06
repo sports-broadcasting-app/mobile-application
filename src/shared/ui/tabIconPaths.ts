@@ -20,6 +20,13 @@ export const TAB_ICON_PATHS = {
     stand: 'M8 2.8v4M16 2.8v4',
     body: 'M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1H3z M3 10.2h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z',
     play: 'M10.2 12v6l5-3z',
+    /** The body in two: the strip under the rings and the page below it. */
+    top: 'M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1H3z',
+    page: 'M3 10.2h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z',
+    /** The old page torn off on activation: a perforated top edge (12 teeth). */
+    sheet:
+      'M3 10.4l1.5 .9 1.5-.9 1.5 .9 1.5-.9 1.5 .9 1.5-.9 1.5 .9 1.5-.9 1.5 .9 1.5-.9 1.5 .9 1.5-.9V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z',
+    sheetPlay: 'M10.2 12.4v5.6l4.7-2.8z',
   },
   classificacao: {
     outline: {

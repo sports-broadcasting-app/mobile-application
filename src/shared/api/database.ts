@@ -462,29 +462,6 @@ export async function getUpcomingSessions(
   );
 }
 
-/**
- * When the games and sessions of these competitions start between the two
- * instants: the week strip marks the days that have something.
- */
-export async function getEventStarts(
-  fromMs: number,
-  toMs: number,
-  competitions: CompetitionSlug[],
-): Promise<number[]> {
-  if (competitions.length === 0) return [];
-  const db = await getDb();
-  const list = placeholders(competitions);
-  const rows = await db.getAllAsync<{ startsAtMs: number }>(
-    `SELECT startsAtMs FROM matches
-        WHERE startsAtMs >= ? AND startsAtMs < ? AND competition IN (${list})
-      UNION ALL
-      SELECT startsAtMs FROM sessions
-        WHERE startsAtMs >= ? AND startsAtMs < ? AND competition IN (${list})`,
-    [fromMs, toMs, ...competitions, fromMs, toMs, ...competitions],
-  );
-  return rows.map((row) => row.startsAtMs);
-}
-
 export async function getMatch(id: string): Promise<Match | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ payload: string }>(

@@ -57,12 +57,16 @@ export function formatRelativeSync(syncedAt: number, now: number): string {
   return `Atualizado em ${formatDay(new Date(syncedAt))}`;
 }
 
-/** The top line of a day in the week strip: "Ontem", "Hoje" or "Qui". */
-export function formatStripDay(date: Date, offset: number): string {
-  if (offset === 0) return 'Hoje';
+/**
+ * The day as people say it, for the Jogos header: "Ontem", "Hoje", "Amanhã",
+ * then the weekday ("Terça", "Sábado").
+ */
+export function formatDayName(date: Date, offset: number): string {
   if (offset === -1) return 'Ontem';
-  const short = WEEKDAYS[date.getDay()] ?? '';
-  return short.charAt(0).toUpperCase() + short.slice(1);
+  if (offset === 0) return 'Hoje';
+  if (offset === 1) return 'Amanhã';
+  const name = (WEEKDAY_NAMES[date.getDay()] ?? '').replace('-feira', '');
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** "quinta-feira, 26/11", for screen readers. */

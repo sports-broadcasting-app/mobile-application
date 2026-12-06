@@ -6,19 +6,16 @@ import { fireEvent, render, screen, waitFor } from '@/test/utils';
 import HomeScreen from '@/pages/home/ui/HomeScreen';
 import GrandPrixScreen from './GrandPrixScreen';
 import StandingsScreen from '@/pages/standings/ui/StandingsScreen';
-import { DayStrip } from '@/pages/home/ui/DayStrip';
 import { SessionRemindersSheet } from '@/features/reminders/ui/SessionRemindersSheet';
 import { useSync } from '@/shared/api/sync/SyncContext';
 import { useNotifications } from '@/features/reminders/model/NotificationsContext';
 import {
-  getEventStarts,
   getGrandPrix,
   getNextSessions,
   getRankings,
   getSessionsBetween,
 } from '@/shared/api/database';
 import { raceSessions } from '@/test/fixtures';
-import { addDays, getDayBounds } from '@/shared/lib/date';
 
 const mockPush = jest.fn();
 
@@ -40,7 +37,6 @@ jest.mock('@/shared/api/database', () => ({
   getMatchesBetween: jest.fn(async () => []),
   getSessionsBetween: jest.fn(async () => []),
   getNextSessions: jest.fn(async () => []),
-  getEventStarts: jest.fn(async () => []),
   getGrandPrix: jest.fn(async () => []),
   getStandings: jest.fn(async () => []),
   getRankings: jest.fn(async () => []),
@@ -92,7 +88,6 @@ describe('Formula 1 on the Home', () => {
     (getSessionsBetween as jest.Mock).mockResolvedValue([raceSessions[0]]);
     render(<HomeScreen />);
     fireEvent.press(await screen.findByText('F1'));
-    expect(await screen.findByText('Fórmula 1')).toBeTruthy();
     expect(
       await screen.findByTestId('grand-prix-card-gp-do-catar-2026'),
     ).toBeTruthy();
@@ -142,42 +137,6 @@ describe('Formula 1 on the Home', () => {
       expect.stringContaining('f1'),
     );
     await waitFor(() => expect(screen.queryByTestId('news-f1')).toBeNull());
-  });
-
-  it('marks the strip days that have something', async () => {
-    const tomorrow = addDays(new Date(), 1);
-    (getEventStarts as jest.Mock).mockResolvedValue([
-      getDayBounds(tomorrow).start + 3600_000,
-    ]);
-    render(<HomeScreen />);
-    await waitFor(() =>
-      expect(screen.getByTestId('day-1').props.accessibilityLabel).toMatch(
-        /com jogos/,
-      ),
-    );
-    expect(screen.getByTestId('day-0').props.accessibilityLabel).not.toMatch(
-      /com jogos/,
-    );
-  });
-});
-
-describe('DayStrip', () => {
-  it('names yesterday and today and reports the picked day', () => {
-    const onSelect = jest.fn();
-    render(
-      <DayStrip
-        today={new Date(2026, 10, 25)}
-        selected={0}
-        onSelect={onSelect}
-        eventDays={new Set()}
-      />,
-    );
-    expect(screen.getByText('Ontem')).toBeTruthy();
-    expect(screen.getByText('Hoje')).toBeTruthy();
-    // Two weeks ahead: two Fridays.
-    expect(screen.getAllByText('Sex')).toHaveLength(2);
-    fireEvent.press(screen.getByTestId('day-2'));
-    expect(onSelect).toHaveBeenCalledWith(2);
   });
 });
 

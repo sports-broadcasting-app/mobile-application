@@ -1,6 +1,7 @@
 import {
   addDays,
   formatDay,
+  formatDayName,
   formatMatchDate,
   formatRelativeSync,
   formatTime,
@@ -38,5 +39,15 @@ describe('date utils', () => {
     expect(formatRelativeSync(new Date(2026, 10, 1).getTime(), now)).toBe(
       'Atualizado em dom, 01/11',
     );
+  });
+
+  it('says the day as people do', () => {
+    const today = new Date(2026, 11, 6);
+    expect(formatDayName(addDays(today, -1), -1)).toBe('Ontem');
+    expect(formatDayName(today, 0)).toBe('Hoje');
+    expect(formatDayName(addDays(today, 1), 1)).toBe('Amanhã');
+    expect(formatDayName(addDays(today, 2), 2)).toBe('Terça');
+    expect(formatDayName(addDays(today, 6), 6)).toBe('Sábado');
+    expect(formatDayName(addDays(today, 7), 7)).toBe('Domingo');
   });
 });
