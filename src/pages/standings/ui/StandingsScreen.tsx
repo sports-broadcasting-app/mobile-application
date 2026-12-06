@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -11,14 +10,12 @@ import { Icon } from '@/shared/ui/Icon';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '@/features/ads/ui/AdBanner';
-import { SegmentedChips } from '@/shared/ui/SegmentedChips';
+import { CompetitionChips } from '@/entities/competition/ui/CompetitionChips';
 import { Card } from '@/shared/ui/Card';
 import { StandingsList } from './StandingsList';
 import { RankingsList } from './RankingsList';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useSeasonCompetitions } from '@/entities/competition/model/useSeasonCompetitions';
-import { IconButton } from '@/shared/ui/IconButton';
-import { standingsChipRow } from '../lib/standingsChips';
 import { useFavorites } from '@/entities/team/model/FavoritesContext';
 import { useSync } from '@/shared/api/sync/SyncContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
@@ -28,7 +25,11 @@ import {
   useStandings,
   useTeamsById,
 } from '@/shared/api/queries';
-import { getCompetition, STANDINGS_TABLE } from '@/shared/config/competitions';
+import {
+  getCompetition,
+  isCompetitionSlug,
+  STANDINGS_TABLE,
+} from '@/shared/config/competitions';
 import { iconSize, spacing } from '@/shared/theme/designTokens';
 import { useTabBarSpace } from '@/shared/ui/GlassTabBar';
 
@@ -41,8 +42,6 @@ export default function StandingsScreen() {
   const { setCompetition } = useCompetition();
   // Only competitions in season: a finished one leaves until the next.
   const { competition, followedSports, followedIn } = useSeasonCompetitions();
-  const [open, setOpen] = useState(false);
-  const chips = standingsChipRow(competition, open, followedSports, followedIn);
   const { data: standings } = useStandings(competition);
   const { data: rankings } = useRankings(competition);
   const hasTransfers = useHasTransfers(competition);
@@ -87,28 +86,13 @@ export default function StandingsScreen() {
           </TouchableOpacity>
         )}
       </View>
-      <SegmentedChips
-        // A new row starts scrolled to its beginning, back chip in view.
-        key={chips.split ? chips.sport : 'sports'}
-        options={chips.options}
-        selected={chips.selected}
-        onSelect={(value) => {
-          const next = chips.pick(value);
-          setCompetition(next.competition);
-          setOpen(next.open);
+      <CompetitionChips
+        value={competition}
+        onChange={(value) => {
+          if (isCompetitionSlug(value)) setCompetition(value);
         }}
-        scrollable
-        leading={
-          chips.split && (
-            <IconButton
-              icon="chevron-left"
-              size="chip"
-              accessibilityLabel="Voltar para todos os esportes"
-              testID="standings-chips-back"
-              onPress={() => setOpen(false)}
-            />
-          )
-        }
+        sports={followedSports}
+        competitionsOf={followedIn}
       />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}

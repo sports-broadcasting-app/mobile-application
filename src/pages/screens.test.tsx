@@ -298,7 +298,7 @@ describe('StandingsScreen', () => {
     await waitFor(() => expect(getStandings).toHaveBeenCalledWith('feminina'));
     expect(screen.getByText('Superliga Feminina')).toBeTruthy();
     // ‹ goes back to the sports, the table stays.
-    fireEvent.press(screen.getByTestId('standings-chips-back'));
+    fireEvent.press(screen.getByTestId('chips-back'));
     expect(screen.queryByText('Superliga M')).toBeNull();
     expect(screen.getByText('Brasileirão')).toBeTruthy();
     expect(screen.getByText('Superliga Feminina')).toBeTruthy();
