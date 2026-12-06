@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useSync } from './sync/SyncContext';
 import {
   countTransfers,
-  getEventStarts,
   getGrandPrix,
   getMatch,
   getMatchesBetween,
@@ -147,23 +146,6 @@ export function useGrandPrix(grandPrixId: string) {
     queryKey: ['grandPrix', grandPrixId, dataVersion],
     queryFn: () => getGrandPrix(grandPrixId),
   });
-}
-
-/** Local day starts (ms) between the two instants with a game or session. */
-export function useEventDays(
-  fromMs: number,
-  toMs: number,
-  competitions: CompetitionSlug[],
-): Set<number> {
-  const { dataVersion } = useSync();
-  const { data } = useQuery({
-    queryKey: ['eventDays', fromMs, toMs, competitions.join(','), dataVersion],
-    queryFn: () => getEventStarts(fromMs, toMs, competitions),
-  });
-  return useMemo(
-    () => new Set((data ?? []).map((ms) => getDayBounds(new Date(ms)).start)),
-    [data],
-  );
 }
 
 /** Per competition, its latest game and how many are still to play. */

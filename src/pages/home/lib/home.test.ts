@@ -2,7 +2,6 @@ import {
   buildSections,
   chipRow,
   describeNext,
-  homeTitle,
   onlySessions,
   scopeOf,
   sectionDetail,
@@ -105,18 +104,13 @@ describe('Jogos rules', () => {
       'Brasileirão',
       'Premier League',
     ]);
-    expect(homeTitle('futebol')).toBe('Futebol');
-    expect(homeTitle('premier-league')).toBe('Premier League');
     expect(
       chipRow('premier-league', sports, football).pick('premier-league'),
     ).toBe('futebol');
     setCompetitionCatalog([]);
   });
 
-  it('names the screen', () => {
-    expect(homeTitle('todos')).toBe('Jogos');
-    expect(homeTitle('volei')).toBe('Vôlei');
-    expect(homeTitle('feminina')).toBe('Superliga Feminina');
+  it('tells F1-only views and the next weekend', () => {
     expect(onlySessions(['f1'])).toBe(true);
     expect(describeNext(raceSessions)).toMatch(/^O próximo é o GP do Catar/);
     expect(describeNext([])).toBeUndefined();

@@ -18,7 +18,6 @@ jest.mock('@/shared/api/queries', () => ({
     };
   },
   useDaySessions: () => ({ data: [] }),
-  useEventDays: () => new Set<number>(),
 }));
 
 describe('useHomeDay', () => {

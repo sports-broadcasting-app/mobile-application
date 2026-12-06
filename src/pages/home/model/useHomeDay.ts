@@ -1,20 +1,18 @@
 import { useCallback, useMemo } from 'react';
-import { STRIP_FIRST_OFFSET, STRIP_LAST_OFFSET } from '../ui/DayStrip';
 import type { CompetitionFilter } from '@/entities/competition/model/CompetitionContext';
 import { useFavorites } from '@/entities/team/model/FavoritesContext';
 import {
   sortForDisplay,
   useDayMatches,
   useDaySessions,
-  useEventDays,
 } from '@/shared/api/queries';
 import type { CompetitionSlug, Match } from '@/shared/api/snapshot';
-import { addDays, getDayBounds } from '@/shared/lib/date';
+import { addDays } from '@/shared/lib/date';
 import { buildSections } from '../lib/home';
 
 /**
  * Everything the Jogos screen shows for one day: its games and sessions in
- * sections, and the strip's dots. Only that day: other days are a tap on
+ * sections. Only that day: other days are a tap on
  * the strip away, and mixing them in read as if they were on the day picked.
  */
 export function useHomeDay(
@@ -27,11 +25,6 @@ export function useHomeDay(
   const day = addDays(today, offset);
   const { data: dayMatches } = useDayMatches(day);
   const { data: daySessions } = useDaySessions(day);
-  const eventDays = useEventDays(
-    getDayBounds(addDays(today, STRIP_FIRST_OFFSET)).start,
-    getDayBounds(addDays(today, STRIP_LAST_OFFSET)).end,
-    scope,
-  );
 
   // A favorite counts in its own competition only.
   const isFavoriteMatch = useCallback(
@@ -72,7 +65,6 @@ export function useHomeDay(
     day,
     sections,
     isEmpty: loaded && total === 0,
-    eventDays,
     isFavoriteMatch,
   };
 }

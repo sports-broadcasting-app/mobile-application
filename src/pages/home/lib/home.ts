@@ -7,7 +7,6 @@ import type {
 } from '@/shared/api/snapshot';
 import {
   getCompetition,
-  getSport,
   isCompetitionSlug,
 } from '@/shared/config/competitions';
 import { formatWeekend } from '@/entities/session/lib/sessions';
@@ -138,14 +137,6 @@ export function chipRow(
     pick: (value) =>
       split && value === filter && sport !== null ? sport : value,
   };
-}
-
-/** "Jogos", the sport, or the competition. */
-export function homeTitle(filter: CompetitionFilter): string {
-  if (filter === 'todos') return 'Jogos';
-  return isCompetitionSlug(filter)
-    ? getCompetition(filter).name
-    : getSport(filter).name;
 }
 
 /** Only Formula 1 in view: sessions, not games. */

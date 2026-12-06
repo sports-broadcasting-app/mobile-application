@@ -53,7 +53,6 @@ jest.mock('@/shared/api/database', () => ({
   getMatchesBetween: jest.fn(async () => []),
   getSessionsBetween: jest.fn(async () => []),
   getNextSessions: jest.fn(async () => []),
-  getEventStarts: jest.fn(async () => []),
   getGrandPrix: jest.fn(async () => []),
   getUpcomingSessions: jest.fn(async () => []),
   getStandings: jest.fn(async () => []),
@@ -152,17 +151,6 @@ describe('HomeScreen', () => {
     );
   });
 
-  it('names the selected competition in the title', async () => {
-    mockDayMatches([scheduledMatch]);
-    render(<HomeScreen />);
-    expect(screen.getByText('Jogos')).toBeTruthy();
-    fireEvent.press(screen.getByText('Vôlei'));
-    // The sport's row gives way to its competitions: "Vôlei" is the title.
-    expect(await screen.findAllByText('Vôlei')).toHaveLength(1);
-    fireEvent.press(await screen.findByText('Superliga M'));
-    expect(await screen.findByText('Superliga Masculina')).toBeTruthy();
-  });
-
   it('swaps the row for the competitions of a sport, with a way back', async () => {
     render(<HomeScreen />);
     fireEvent.press(await screen.findByText('Vôlei'));
@@ -171,25 +159,36 @@ describe('HomeScreen', () => {
     expect(screen.queryByText('Brasileirão')).toBeNull();
     // The picked competition again shows the whole sport.
     fireEvent.press(screen.getByText('Superliga F'));
-    expect(await screen.findByText('Superliga Feminina')).toBeTruthy();
+    // Its row stays, with the way back.
+    expect(screen.getByTestId('chips-back')).toBeTruthy();
+    // The picked one again: the whole sport, its row stays.
     fireEvent.press(screen.getByText('Superliga F'));
-    expect(await screen.findByText('Vôlei')).toBeTruthy();
+    expect(screen.getByText('Superliga M')).toBeTruthy();
     fireEvent.press(screen.getByTestId('chips-back'));
-    expect(await screen.findByText('Jogos')).toBeTruthy();
-    expect(screen.getByText('Brasileirão')).toBeTruthy();
+    expect(await screen.findByText('Brasileirão')).toBeTruthy();
     expect(screen.queryByTestId('chips-back')).toBeNull();
   });
 
-  it('changes the day', async () => {
+  it('changes the day with the arrows, and back to today on the date', async () => {
     render(<HomeScreen />);
     await screen.findByText('Nenhum jogo neste dia');
+    // No title: the tab says Jogos, the day is the heading.
+    expect(screen.queryByText('Jogos')).toBeNull();
+    expect(screen.getByTestId('day-label')).toHaveTextContent(/Hoje/);
     const calls = (getMatchesBetween as jest.Mock).mock.calls.length;
-    fireEvent.press(screen.getByTestId('day-1'));
+    fireEvent.press(screen.getByTestId('day-next'));
+    expect(screen.getByTestId('day-label')).toHaveTextContent(/Amanhã/);
     await waitFor(() =>
       expect(
         (getMatchesBetween as jest.Mock).mock.calls.length,
       ).toBeGreaterThan(calls),
     );
+    fireEvent.press(screen.getByTestId('day-today'));
+    expect(screen.getByTestId('day-label')).toHaveTextContent(/Hoje/);
+    fireEvent.press(screen.getByTestId('day-previous'));
+    expect(screen.getByTestId('day-label')).toHaveTextContent(/Ontem/);
+    // Yesterday is as far back as it goes.
+    expect(screen.getByTestId('day-previous')).toBeDisabled();
   });
 
   it('says an empty day is empty, with nothing from other days', async () => {
