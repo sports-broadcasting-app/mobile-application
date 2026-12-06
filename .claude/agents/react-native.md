@@ -183,7 +183,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 - TestFlight and Play testing tracks install the store binary (channel `production`), so they show real ads; the app cannot tell them apart. Testers' devices go in AdMob › Settings › Test devices.
 - Tests: `config/ads.test.ts` (the rule), `AdsContext.test.tsx` and `AdBanner.test.tsx` (mode mocked through a getter: `jest.mock('../config/ads', () => ({ get ADS_MODE() { return mockMode; } }))`; an object spread would freeze the value). Checked on the Pixel 6a emulator and the iPhone 17 Pro simulator with fresh dev builds: no banner at the end of Jogos and Classificação, no consent form, no tracking prompt after onboarding.
 
-## Sharing, and the Home shows only the picked day (PR #NUM)
+## Sharing, and the Home shows only the picked day (PR #69)
 
 - Testers Community feedback (2026-12): no way to share; the user found the "Próximos jogos" fill confusing (it read as games of the day picked in the strip).
 - Removed: `useHomeDay` no longer asks for the next games (`FEW_MATCHES`, `mergeNext`, `NextItem`, `nextTitle` gone from `pages/home/lib/home.ts`); `useNextMatches`/`getNextMatches`, `MatchRow`, `SessionRow` and the shared `ScheduleRow` (their only users) deleted. An empty day shows "Nenhum jogo neste dia" / "Nenhuma sessão neste dia" only. `useNextSessions` stays for `NewsCard`.
