@@ -57,8 +57,10 @@ describe('ReminderToggle', () => {
     render(<ReminderToggle />);
     const toggle = await screen.findByTestId('reminder-switch');
     expect(toggle.props.value).toBe(true);
+    expect(await screen.findByText('30 min antes, com o canal')).toBeTruthy();
+    // On: the bell is filled, with its sound marks.
     expect(
-      await screen.findByText(/30 minutos antes dos jogos dos seus times/),
+      screen.getByTestId('reminder-bell', { includeHiddenElements: true }),
     ).toBeTruthy();
 
     fireEvent(toggle, 'valueChange', false);
@@ -91,9 +93,7 @@ describe('ReminderToggle', () => {
     mockNotifications(false);
     render(<ReminderToggle />);
     expect(
-      await screen.findByText(
-        'Escolha um time favorito abaixo para receber avisos',
-      ),
+      await screen.findByText('Escolha um time para receber avisos'),
     ).toBeTruthy();
   });
 
@@ -101,9 +101,10 @@ describe('ReminderToggle', () => {
     (getFavorites as jest.Mock).mockResolvedValue({});
     mockNotifications(false);
     render(<ReminderToggle />);
+    expect(await screen.findByText('30 min antes, com o canal')).toBeTruthy();
     expect(
-      await screen.findByText(/antes das sessões da F1 que você escolher/),
-    ).toBeTruthy();
+      screen.queryByText('Escolha um time para receber avisos'),
+    ).toBeNull();
   });
 
   it('shows in the settings only where reminders exist', async () => {
