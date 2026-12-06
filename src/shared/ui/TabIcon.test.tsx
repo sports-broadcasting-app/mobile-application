@@ -1,13 +1,14 @@
 import { AccessibilityInfo, Animated } from 'react-native';
 import { Path } from 'react-native-svg';
 import { act, render, screen } from '@/test/utils';
-import { TabIcon } from './TabIcon';
+import { TAB_ICON_TEAR_MS, TabIcon } from './TabIcon';
 import { TAB_ICON_PATHS } from './tabIconPaths';
 
 const colors = {
   inactiveColor: '#374151',
   activeColor: '#16a34a',
   hole: '#dcfce7',
+  paper: '#ffffff',
 };
 
 const paths = () =>
@@ -40,7 +41,7 @@ describe('TabIcon', () => {
     const drawn = paths();
     expect(drawn).toContainEqual(
       expect.objectContaining({
-        d: TAB_ICON_PATHS.jogos.body,
+        d: TAB_ICON_PATHS.jogos.page,
         fill: colors.activeColor,
       }),
     );
@@ -83,5 +84,31 @@ describe('TabIcon', () => {
     rerender(<TabIcon name="jogos" active size={26} {...colors} />);
     expect(timing).not.toHaveBeenCalled();
     expect(screen.getByTestId('tab-icon-jogos')).toBeTruthy();
+  });
+
+  it('tears the calendar’s old page off, hidden once at rest', () => {
+    render(<TabIcon name="jogos" active size={26} {...colors} />);
+    expect(paths()).toContainEqual({
+      d: TAB_ICON_PATHS.jogos.sheet,
+      fill: colors.paper,
+      stroke: colors.inactiveColor,
+    });
+    expect(screen.getByTestId('tab-icon-sheet')).toHaveStyle({ opacity: 0 });
+  });
+
+  it('gives the calendar the longer motion', async () => {
+    jest
+      .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+      .mockResolvedValue(false);
+    const timing = jest.spyOn(Animated, 'timing');
+    const { rerender } = render(
+      <TabIcon name="jogos" active={false} size={26} {...colors} />,
+    );
+    await act(async () => {});
+    rerender(<TabIcon name="jogos" active size={26} {...colors} />);
+    expect(timing.mock.calls[0]![1]).toMatchObject({
+      duration: TAB_ICON_TEAR_MS,
+      useNativeDriver: true,
+    });
   });
 });

@@ -6,6 +6,8 @@ import { TAB_ICON_PATHS, type TabIconName } from './tabIconPaths';
 
 /** The motion of a tab icon when its tab becomes the active one. */
 export const TAB_ICON_MOTION_MS = 480;
+/** The calendar's is longer: its old page is torn off and falls. */
+export const TAB_ICON_TEAR_MS = 660;
 
 type Props = {
   name: TabIconName;
@@ -17,6 +19,8 @@ type Props = {
   activeColor: string;
   /** The play drawn over the active glyph: the lens color behind it. */
   hole: string;
+  /** The calendar's torn-off page: the chips' background (controlBg). */
+  paper: string;
 };
 
 /** One layer of the icon: an SVG the size of the icon, moved as a view. */
@@ -53,11 +57,48 @@ function Layer({
   );
 }
 
+/** The calendar's old page: paper with the outline ink, perforated on top. */
+function Sheet({
+  d,
+  play,
+  size,
+  paper,
+  ink,
+  style,
+}: {
+  d: string;
+  play: string;
+  size: number;
+  paper: string;
+  ink: string;
+  style?: object | undefined;
+}) {
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, style]}
+      testID="tab-icon-sheet"
+    >
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path
+          d={d}
+          fill={paper}
+          stroke={ink}
+          strokeWidth={1.6}
+          strokeLinejoin="round"
+        />
+        <Path d={play} fill={ink} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 /**
  * The tab glyphs (calendar, cup, gear, each with the play), outline when
  * inactive and filled when active. Becoming active plays the canvas option B
- * once: the calendar's rings hop and its page drops while the play slides
- * in; the cup is lifted and wobbles while the play lights up; the gear turns
+ * once: the calendar's old page is torn off its rings (a tug, the tear on the
+ * perforation, then it swings from its left corner and falls) over the new
+ * green page, and the play slides in last; the cup is lifted and wobbles while the play lights up; the gear turns
  * one lobe (60°). Native driver only (transforms, opacity), so it runs the
  * same on iOS and Android; with "Reduce motion" on, the icon only switches.
  */
@@ -68,6 +109,7 @@ export function TabIcon({
   inactiveColor,
   activeColor,
   hole,
+  paper,
 }: Props) {
   const reduceMotion = useReduceMotion();
   // 1 = at rest. Becoming active runs it from 0 to 1.
@@ -80,13 +122,13 @@ export function TabIcon({
       motion.setValue(0);
       Animated.timing(motion, {
         toValue: 1,
-        duration: TAB_ICON_MOTION_MS,
+        duration: name === 'jogos' ? TAB_ICON_TEAR_MS : TAB_ICON_MOTION_MS,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }).start();
     }
     wasActive.current = active;
-  }, [active, motion, reduceMotion]);
+  }, [active, motion, reduceMotion, name]);
 
   const moves = useMemo(
     () => buildMoves(name, motion, size / 24),
@@ -133,22 +175,58 @@ export function TabIcon({
         ]}
         testID={`tab-icon-${name}-filled`}
       >
-        <Layer
-          d={paths.stand}
-          size={size}
-          stroke={activeColor}
-          style={moves.stand}
-        />
-        <Layer d={solid} size={size} fill={activeColor} />
-        <Layer
-          d={paths.body}
-          size={size}
-          fill={activeColor}
-          // The gear's lobes keep the outline's 2 pt weight.
-          stroke={name === 'configuracoes' ? activeColor : undefined}
-          style={moves.body}
-        />
-        <Layer d={paths.play} size={size} fill={hole} style={moves.play} />
+        {'sheet' in paths ? (
+          <>
+            {/* Back to front: the new page and its play, the rings and the
+                strip (they tug together), the old page torn off on top. */}
+            <Layer
+              d={paths.page}
+              size={size}
+              fill={activeColor}
+              style={moves.page}
+            />
+            <Layer d={paths.play} size={size} fill={hole} style={moves.play} />
+            <Layer
+              d={paths.stand}
+              size={size}
+              stroke={activeColor}
+              style={moves.stand}
+            />
+            <Layer
+              d={paths.top}
+              size={size}
+              fill={activeColor}
+              style={moves.stand}
+            />
+            <Sheet
+              d={paths.sheet}
+              play={paths.sheetPlay}
+              size={size}
+              paper={paper}
+              ink={inactiveColor}
+              style={moves.sheet}
+            />
+          </>
+        ) : (
+          <>
+            <Layer
+              d={paths.stand}
+              size={size}
+              stroke={activeColor}
+              style={moves.stand}
+            />
+            <Layer d={solid} size={size} fill={activeColor} />
+            <Layer
+              d={paths.body}
+              size={size}
+              fill={activeColor}
+              // The gear's lobes keep the outline's 2 pt weight.
+              stroke={name === 'configuracoes' ? activeColor : undefined}
+              style={moves.body}
+            />
+            <Layer d={paths.play} size={size} fill={hole} style={moves.play} />
+          </>
+        )}
       </Animated.View>
     </View>
   );
@@ -158,6 +236,8 @@ type Moves = {
   whole?: object;
   stand?: object;
   body?: object;
+  page?: object;
+  sheet?: object;
   play?: object;
 };
 
@@ -173,30 +253,68 @@ function buildMoves(
     motion.interpolate({ inputRange: input, outputRange: output });
 
   if (name === 'jogos') {
+    // Over TAB_ICON_TEAR_MS (660 ms): tug 0–390 ms, tear and fall 90–570 ms,
+    // the play from 300 ms (canvas "Calendário · a folha rasga").
+    const tear = [0, 0.136, 0.227, 0.364, 0.636, 0.864, 1];
     return {
       stand: {
         transform: [
           {
             translateY: at(
-              [0, 0.25, 0.5, 0.7, 1],
-              [0, -2.2 * unit, 0.5 * unit, 0, 0],
+              [0, 0.136, 0.273, 0.455, 0.591, 1],
+              [0, 0.7 * unit, -1.2 * unit, 0.3 * unit, 0, 0],
             ),
           },
         ],
       },
-      body: {
-        transformOrigin: '50% 39.6%',
+      page: { opacity: at([0, 0.045, 0.18, 1], [0, 0, 1, 1]) },
+      sheet: {
+        // Swings from its top-left corner, (3, 10.4) on the 24 grid.
+        transformOrigin: '12.5% 43.3%',
+        opacity: at([0, 0.364, 0.636, 0.864, 1], [1, 1, 0.9, 0, 0]),
         transform: [
-          { scaleY: at([0, 0.05, 0.45, 0.7, 1], [0.2, 0.2, 1.05, 1, 1]) },
+          {
+            translateX: at(tear, [
+              0,
+              0,
+              0,
+              0.6 * unit,
+              2 * unit,
+              3 * unit,
+              3 * unit,
+            ]),
+          },
+          {
+            translateY: at(tear, [
+              0,
+              0.3 * unit,
+              0.6 * unit,
+              2.5 * unit,
+              7 * unit,
+              12 * unit,
+              12 * unit,
+            ]),
+          },
+          {
+            rotate: angle(tear, [
+              '0deg',
+              '4deg',
+              '2deg',
+              '14deg',
+              '30deg',
+              '42deg',
+              '42deg',
+            ]),
+          },
         ],
       },
       play: {
-        opacity: at([0, 0.3, 0.7, 1], [0, 0, 1, 1]),
+        opacity: at([0, 0.455, 0.773, 1], [0, 0, 1, 1]),
         transform: [
           {
             translateX: at(
-              [0, 0.3, 0.7, 0.95, 1],
-              [-4 * unit, -4 * unit, 0.8 * unit, 0, 0],
+              [0, 0.455, 0.773, 1],
+              [-4 * unit, -4 * unit, 0.8 * unit, 0],
             ),
           },
         ],
