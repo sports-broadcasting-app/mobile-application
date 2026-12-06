@@ -81,6 +81,10 @@ Report: last success, real interval between scheduled runs vs the cron, age of `
 
 - **Leagues and series from lists (PR #61):** `data.yml` and the Worker are unchanged: the Worker lists the slugs of the published file with a game in the window, and `planSources` maps each slug to its own source (one per entry of `FOOTBALL_LEAGUES` / `MOTOR_SERIES`). Each football league adds about 40 requests plus match pages to the 06:00 full run (the Premier League probe: 38 rounds + standings + ~25 pages); watch the run time when several are added.
 
+## YouTube Data API key (PR #72)
+
+- Secret `YOUTUBE_API_KEY`, set on 2026-12-06: Google Cloud project "OndePassa" (`ondepassa-516921`), key "chave-youtube-api", API restriction YouTube Data API v3 only, no application restriction (Actions runners have no fixed IP). Passed only to the collect step of `data.yml`. Free quota 10,000 units/day (reset at midnight Pacific); the collector uses ~8 a run plus ~200 on the full run. A quota or key error is a `::warning` ("YouTube broadcasts") and never fails the run. If it leaks: Credentials → the key → rotate ("Alternar chave"), then `gh secret set YOUTUBE_API_KEY`. Local tests read `.env.youtube.local` (git-ignored by `.env*.local`).
+
 ## EAS
 
 - Profiles in `eas.json`: development (dev client), preview (internal; APK on Android), production (`autoIncrement`, remote build numbers). Channels match the profile names.

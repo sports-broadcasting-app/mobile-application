@@ -4,6 +4,7 @@ import { openLink } from '@/shared/lib/links';
 const CHANNEL_URLS: [RegExp, string][] = [
   [/ge tv/, 'https://www.youtube.com/@getv'],
   [/caz[eé]/, 'https://www.youtube.com/@CazeTV'],
+  [/sportynet/, 'https://www.youtube.com/@SportyNetBrasil'],
   // ESPN streams inside Disney+ in Brazil.
   [/espn|disney/, 'https://www.disneyplus.com/'],
   [/netflix/, 'https://www.netflix.com/'],
