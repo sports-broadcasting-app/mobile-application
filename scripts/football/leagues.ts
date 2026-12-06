@@ -54,4 +54,14 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
     // 20 teams; the last 3 go down.
     cuts: [{ after: 17, label: 'Rebaixamento', below: true }],
   },
+  {
+    // Not "serie-a": that slug is the Brasileirão's.
+    slug: 'italiano',
+    name: 'Campeonato Italiano',
+    label: 'Italiano',
+    pageUrl:
+      'https://ge.globo.com/futebol/futebol-internacional/futebol-italiano/',
+    // 20 teams; the last 3 go down.
+    cuts: [{ after: 17, label: 'Rebaixamento', below: true }],
+  },
 ];
