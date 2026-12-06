@@ -10,7 +10,6 @@ import {
   isCompetitionSlug,
 } from '@/shared/config/competitions';
 import { formatWeekend } from '@/entities/session/lib/sessions';
-import { sportChips } from '@/entities/competition/lib/sportChips';
 
 /** The rules of the Jogos screen, apart from what draws them. */
 
@@ -20,12 +19,6 @@ export interface HomeSection {
   favorite?: boolean;
   matches: Match[];
   sessions: RaceSession[];
-}
-
-export interface ChipOption {
-  value: CompetitionFilter;
-  label: string;
-  sport?: Sport;
 }
 
 const sportOf = (slug: CompetitionSlug) => getCompetition(slug).sport;
@@ -96,47 +89,6 @@ export function sectionDetail(section: HomeSection): string | undefined {
   return section.sessions.length > 0
     ? plural(section.sessions.length, 'sessão', 'sessões')
     : plural(section.matches.length, 'jogo', 'jogos');
-}
-
-/**
- * The chip row. One chip per sport; a sport with a single followed
- * competition shows that competition (Brasileirão, F1). A sport with 2+
- * picked swaps the row for its competitions (`split`), behind a back chip:
- * picking the sport already shows all of it, so there is no "Todas".
- */
-export function chipRow(
-  filter: CompetitionFilter,
-  followedSports: Sport[],
-  followedIn: (sport: Sport) => CompetitionSlug[],
-): {
-  options: ChipOption[];
-  split: boolean;
-  sport: Sport | null;
-  /** The filter a tap on `value` sets. */
-  pick: (value: CompetitionFilter) => CompetitionFilter;
-} {
-  const sport: Sport | null =
-    filter === 'todos'
-      ? null
-      : isCompetitionSlug(filter)
-        ? sportOf(filter)
-        : filter;
-  const own = sport ? followedIn(sport) : [];
-  const split = sport !== null && own.length > 1;
-  const options: ChipOption[] = split
-    ? own.map((slug) => ({ value: slug, label: getCompetition(slug).label }))
-    : [
-        { value: 'todos', label: 'Todos' },
-        ...sportChips(followedSports, followedIn),
-      ];
-  return {
-    options,
-    split,
-    sport,
-    // The picked competition again goes back to the whole sport.
-    pick: (value) =>
-      split && value === filter && sport !== null ? sport : value,
-  };
 }
 
 /** Only Formula 1 in view: sessions, not games. */

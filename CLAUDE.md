@@ -86,7 +86,7 @@ iOS and Android; icons only, the active tab shows its name):
                                  ViewToggle: Cards (the sections above) or Agenda (AgendaList: the day by time,
                                  a line at now, today's finished games folded), kept in @home_view
   Classificacao (/classificacao) → standings per followed competition, chips as on Jogos (one per sport, a sport with 2+ opens
-                                 ‹ · its competitions; `standingsChipRow`): title = competition name (+ "Transferências" link), compact table
+                                 ‹ · its competitions; the same `CompetitionChips` as Jogos): title = competition name (+ "Transferências" link), compact table
                                  (STANDINGS_TABLE: few columns, the ranking one last in bold), cut lines (STANDINGS_CUTS), header tap = legend
   Configuracoes (/configuracoes) → reminders switch; Esportes e competições (sport switch, competition checks (2+ competitions or `listsCompetitions`: football, motorsport ("Esporte a motor")), team sheet;
                                  F1: "Avisos" → SessionRemindersSheet by session kind); theme; Onde Passa: "Compartilhar o Onde Passa"

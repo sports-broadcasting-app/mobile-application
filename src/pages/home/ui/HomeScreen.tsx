@@ -18,7 +18,6 @@ import { AgendaList } from './AgendaList';
 import { DateSwitcher } from './DateSwitcher';
 import { useDayTransition } from '../model/useDayTransition';
 import { GrandPrixCard } from './GrandPrixCard';
-import { IconButton } from '@/shared/ui/IconButton';
 import { MatchCard } from './MatchCard';
 import { NewsCard } from '@/features/follow-competitions/ui/NewsCard';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
@@ -26,7 +25,7 @@ import { ViewToggle } from './ViewToggle';
 import { WatchSheet } from '@/features/watch-match/ui/WatchSheet';
 import { shareMessage } from '@/features/share/api/share';
 import { matchShareMessage } from '@/features/share/lib/shareText';
-import { SegmentedChips } from '@/shared/ui/SegmentedChips';
+import { CompetitionChips } from '@/entities/competition/ui/CompetitionChips';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useSeasonCompetitions } from '@/entities/competition/model/useSeasonCompetitions';
 import { useSync } from '@/shared/api/sync/SyncContext';
@@ -43,7 +42,6 @@ import {
   getDayBounds,
 } from '@/shared/lib/date';
 import {
-  chipRow,
   describeNext,
   onlySessions,
   scopeOf,
@@ -84,7 +82,6 @@ export default function HomeScreen() {
     filter,
     scope,
   );
-  const chips = chipRow(filter, followedSports, followedIn);
   // The splash on a day change: the list comes in from behind, as the date.
   const transition = useDayTransition(offset);
   const listMotion = {
@@ -180,24 +177,12 @@ export default function HomeScreen() {
         <ViewToggle value={view} onChange={setView} />
       </View>
 
-      <SegmentedChips
-        // A new row starts scrolled to its beginning, back chip in view.
-        key={chips.split ? chips.sport : 'sports'}
-        options={chips.options}
-        selected={filter}
-        onSelect={(value) => setFilter(chips.pick(value))}
-        scrollable
-        leading={
-          chips.split && (
-            <IconButton
-              icon="chevron-left"
-              size="chip"
-              accessibilityLabel="Voltar para todos os esportes"
-              testID="chips-back"
-              onPress={() => setFilter('todos')}
-            />
-          )
-        }
+      <CompetitionChips
+        value={filter}
+        onChange={setFilter}
+        allowAll
+        sports={followedSports}
+        competitionsOf={followedIn}
         trailing={
           <TouchableOpacity
             accessibilityRole="button"

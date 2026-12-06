@@ -1,6 +1,5 @@
 import {
   buildSections,
-  chipRow,
   describeNext,
   onlySessions,
   scopeOf,
@@ -8,7 +7,6 @@ import {
 } from './home';
 import type { CompetitionSlug, Sport } from '@/shared/api/snapshot';
 import { footballMatch, raceSessions, scheduledMatch } from '@/test/fixtures';
-import { setCompetitionCatalog } from '@/shared/config/competitions';
 
 const ALL: CompetitionSlug[] = ['masculina', 'feminina', 'serie-a', 'f1'];
 const BY_SPORT: Partial<Record<Sport, CompetitionSlug[]>> = {
@@ -51,63 +49,6 @@ describe('Jogos rules', () => {
       isFavoriteMatch: () => true,
     });
     expect(only).toMatchObject({ key: 'all', title: '' });
-  });
-
-  it('builds the chip row by sport, and swaps it for a sport with 2+', () => {
-    const sports: Sport[] = ['automobilismo', 'futebol', 'volei'];
-    const top = chipRow('todos', sports, followedIn);
-    expect(top.split).toBe(false);
-    expect(top.options.map((o) => o.label)).toEqual([
-      'Todos',
-      'F1',
-      'Brasileirão',
-      'Vôlei',
-    ]);
-
-    const volei = chipRow('volei', sports, followedIn);
-    expect(volei.split).toBe(true);
-    expect(volei.options.map((o) => o.value)).toEqual([
-      'masculina',
-      'feminina',
-    ]);
-    expect(volei.pick('feminina')).toBe('feminina');
-
-    // The picked competition again goes back to the whole sport.
-    expect(chipRow('feminina', sports, followedIn).pick('feminina')).toBe(
-      'volei',
-    );
-  });
-
-  it('splits football like volleyball once it has a second league', () => {
-    setCompetitionCatalog([
-      {
-        slug: 'premier-league',
-        sport: 'futebol',
-        name: 'Premier League',
-        label: 'Premier League',
-      },
-    ]);
-    const football = (sport: Sport) =>
-      sport === 'futebol' ? ['serie-a', 'premier-league'] : followedIn(sport);
-    const sports: Sport[] = ['futebol', 'volei'];
-
-    const top = chipRow('todos', sports, football);
-    expect(top.options.map((o) => o.label)).toEqual([
-      'Todos',
-      'Futebol',
-      'Vôlei',
-    ]);
-
-    const futebol = chipRow('futebol', sports, football);
-    expect(futebol.split).toBe(true);
-    expect(futebol.options.map((o) => o.label)).toEqual([
-      'Brasileirão',
-      'Premier League',
-    ]);
-    expect(
-      chipRow('premier-league', sports, football).pick('premier-league'),
-    ).toBe('futebol');
-    setCompetitionCatalog([]);
   });
 
   it('tells F1-only views and the next weekend', () => {
