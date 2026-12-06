@@ -66,7 +66,7 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 
 - `RankingsList`: the clubs' table look for drivers and teams (position `caption` secondary 26 wide, name `body` with the team as `caption` secondary under it, `V` `caption` secondary 30, `PTS` `labelStrong` 42, rows `minHeight` 44), `SegmentedChips` per table when there are several, header tap shows the legend on `surfaceAlt`. All text `capped`.
 
-## Reminders bell (PR #NUM)
+## Reminders bell (PR #70)
 
 - `ReminderBell` is the leading icon of the reminders `SwitchRow`: a 34 pt well like the sport rows, outline bell in `textSecondary` when off, filled `primary` with sound marks on `primarySoft` when on (no slash). Its motion runs only on a user flip and respects "Reduce motion". The row's detail stays one short line.
 

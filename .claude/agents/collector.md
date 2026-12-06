@@ -131,7 +131,7 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 - `collectFootballLeague`: the `season` fallback (edition name without a year) was `String(now)`, a timestamp; now the year of `now`.
 - The end of a season is decided in the app (`endedCompetitions`), not here: a finished league stays published, and ge switching its page to the next edition brings the new season in with no change.
 
-## Campeonato Italiano (PR #NUM)
+## Campeonato Italiano (PR #70)
 
 - One more `FOOTBALL_LEAGUES` entry: slug `italiano` (not `serie-a`, the Brasileirão's), name "Campeonato Italiano", label "Italiano", page `https://ge.globo.com/futebol/futebol-internacional/futebol-italiano/`, cut after 17 (20 teams, 3 go down). Probe on 2026-12-06 (scratch script, `collectFootballLeague` with `networkIO`, ge only): "Pontos Corridos", edition "Campeonato Italiano 2026/27", 20 teams, 370 matches (136 finished, 1 live; the rest of the 380 not scheduled by ge yet), standings (Lazio 36). No broadcaster from ge, like La Liga.
 
