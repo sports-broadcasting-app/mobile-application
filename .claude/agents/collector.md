@@ -135,6 +135,14 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 
 - One more `FOOTBALL_LEAGUES` entry: slug `italiano` (not `serie-a`, the Brasileirão's), name "Campeonato Italiano", label "Italiano", page `https://ge.globo.com/futebol/futebol-internacional/futebol-italiano/`, cut after 17 (20 teams, 3 go down). Probe on 2026-12-06 (scratch script, `collectFootballLeague` with `networkIO`, ge only): "Pontos Corridos", edition "Campeonato Italiano 2026/27", 20 teams, 370 matches (136 finished, 1 live; the rest of the 380 not scheduled by ge yet), standings (Lazio 36). No broadcaster from ge, like La Liga.
 
+## Broadcasters from YouTube: CazéTV and SportyNet (PR #NUM)
+
+- Problem: ge gives no channel for La Liga (0/379), the Italian league (0/370) and most of the Premier League (4/380). In Brazil, 2026/27: La Liga on CazéTV (8 a round) and SportyNet (2), free on YouTube; the Italian league and the Premier League on ESPN/Disney+, with some games on CazéTV/SportyNet. UOL's central de jogos and the SportyNet site block Claude agents (robots.txt): not sources.
+- `scripts/youtube/streams.ts` (`addYouTubeBroadcasts`, `parseIds`, `parseStreams`, `YOUTUBE_CHANNELS`: CazéTV `UCZiYbVptd3PVPf4f6eR6UaQ`, SportyNet `UCMcc9elPZGpg6eU4i3YaCpA`, from `channels?forHandle=@CazeTV` / `@SportyNetBrasil`) and `scripts/youtube/match.ts` (`normalize`, `namesTeam`, `streamMatch`, `applyStreams`, `keepStreamChannels`). Matching by teams and time, not by title format: CazéTV writes `AO VIVO: HOME X AWAY | LALIGA 26/27 | 15ª RODADA` and opens ~3 h before kickoff, SportyNet `HOME X AWAY: AO VIVO, COM IMAGENS E EXCLUSIVO | LALIGA | RODADA 16` and schedules a week ahead; the uploads list misses CazéTV broadcasts scheduled long ago, hence the daily `search?eventType=upcoming`.
+- Wired in `scripts/collect.ts` after `applyBroadcasts` (kept competitions too); `data.yml` passes `YOUTUBE_API_KEY` to the collect step. The key goes in the `x-goog-api-key` header: `fetchText` logs URLs and the run log is public.
+- Probe on 2026-12-06 against the published file: 79 broadcasts, 18 games got a channel (9 of 10 of La Liga round 15, Man United × Coventry on CazéTV, Juventus × Udinese and Inter × Torino on SportyNet). Getafe × Valencia had only highlights.
+- Tests: `scripts/youtube/match.test.ts`, `scripts/youtube/streams.test.ts` (key never in a URL, warning on API errors).
+
 ## Checking your work
 
 ```bash

@@ -74,6 +74,7 @@ jobs:
           # NFL live and quarter scores (Big Balls Sports Data, free plan: one
           # sport, 1,000 requests a day; at most two dates per run).
           BIGBALLS_KEY: ${{ secrets.BIGBALLS_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       # The artifact service drops the connection now and then ("Failed to
       # FinalizeArtifact: ECONNRESET"); one more try after a pause.
       - id: upload1

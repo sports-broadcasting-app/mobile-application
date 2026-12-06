@@ -11,6 +11,9 @@ describe('getChannelUrl', () => {
     expect(getChannelUrl('TV Globo')).toContain('globoplay');
     expect(getChannelUrl('Prime Video')).toContain('primevideo');
     expect(getChannelUrl('CazéTV')).toContain('youtube.com/@CazeTV');
+    expect(getChannelUrl('SportyNet')).toContain(
+      'youtube.com/@SportyNetBrasil',
+    );
     expect(getChannelUrl('Record')).toContain('playplus');
   });
 

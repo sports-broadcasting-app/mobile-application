@@ -27,6 +27,7 @@ import { assertOldBuildsRead } from './oldBuilds.ts';
 import { liveCompetitions, planSources } from './schedule.ts';
 import { collectSuperliga } from './superliga/collect.ts';
 import { assertValidSnapshot } from './validate.ts';
+import { addYouTubeBroadcasts } from './youtube/streams.ts';
 
 export const SNAPSHOT_FILE = 'onde-passa.json';
 /** Read by the first app release; see legacy.ts. */
@@ -186,6 +187,16 @@ async function main(): Promise<void> {
   for (const line of applyBroadcasts(competitions, broadcasts)) {
     console.log(line);
   }
+  // Games streamed on YouTube (CazéTV, SportyNet), which ge does not list:
+  // matched by teams and time; offline runs skip it.
+  console.log(
+    await addYouTubeBroadcasts(competitions, previous?.competitions ?? [], {
+      key: io.offline ? undefined : process.env.YOUTUBE_API_KEY,
+      full: live === null,
+      fetchText: (url, key) =>
+        fetchText(url, { headers: { 'x-goog-api-key': key } }),
+    }),
+  );
 
   const snapshot = toPublished(new Date().toISOString(), competitions);
   assertValidSnapshot(snapshot);
