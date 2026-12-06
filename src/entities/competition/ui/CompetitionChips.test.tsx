@@ -56,8 +56,18 @@ describe('CompetitionChips', () => {
     fireEvent.press(screen.getByText('Vôlei'));
     expect(onChange).toHaveBeenLastCalledWith('volei');
     expect(screen.getByText('Superliga M')).toBeTruthy();
+    // The competition again: back to its sport, both Superligas in view.
+    fireEvent.press(screen.getByText('Superliga F'));
+    expect(onChange).toHaveBeenLastCalledWith('feminina');
+    fireEvent.press(screen.getByText('Superliga F'));
+    expect(onChange).toHaveBeenLastCalledWith('volei');
+    expect(screen.getByText('Superliga M')).toBeTruthy();
     fireEvent.press(screen.getByTestId('chips-back'));
     expect(onChange).toHaveBeenLastCalledWith('todos');
-    expect(screen.getByText('Todos')).toBeTruthy();
+    // A sport of one competition, tapped again: everything.
+    fireEvent.press(screen.getByText('Brasileirão'));
+    expect(onChange).toHaveBeenLastCalledWith('serie-a');
+    fireEvent.press(screen.getByText('Brasileirão'));
+    expect(onChange).toHaveBeenLastCalledWith('todos');
   });
 });

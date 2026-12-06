@@ -73,6 +73,20 @@ describe('competitionChipRow', () => {
     });
   });
 
+  it('lets go of the picked chip on the Home: a sport to "Todos"', () => {
+    expect(home('serie-a').pick('serie-a')).toEqual({
+      value: 'todos',
+      open: null,
+    });
+    expect(home('f1').pick('f1')).toEqual({ value: 'todos', open: null });
+    expect(home('todos').pick('todos')).toEqual({ value: 'todos', open: null });
+    // Never on the Standings: a table is always shown.
+    expect(standings('serie-a', null).pick('serie-a')).toEqual({
+      value: 'serie-a',
+      open: null,
+    });
+  });
+
   it('keeps a competition on the Standings, opening a sport on its first', () => {
     const top = standings('serie-a', null);
     expect(top.selected).toBe('serie-a');

@@ -65,9 +65,10 @@ export function openFor(
 /**
  * The one chip row of the Home and the Standings. One chip per sport (named
  * after its competition when it is the only one, see `sportChips`); a sport
- * with 2+ opens its competitions behind a back chip; the picked one again
- * goes back: to the whole sport on the Home, to the sports on the
- * Standings, which always keep a competition.
+ * with 2+ opens its competitions behind a back chip. A tap on what is
+ * picked goes one step back: a competition to its sport (on the Standings,
+ * which always keep a competition, to the sports row), and on the Home a
+ * sport chip to "Todos".
  */
 export function competitionChipRow({
   value,
@@ -104,6 +105,10 @@ export function competitionChipRow({
         if (chip !== value) return { value: chip, open };
         // The picked one again.
         return allowAll ? { value: open, open } : { value, open: null };
+      }
+      // The Home: the chip in use again lets go of it, back to everything.
+      if (allowAll && chip === selected && chip !== 'todos') {
+        return { value: 'todos', open: null };
       }
       if (chip === 'todos' || isCompetitionSlug(chip)) {
         return { value: chip, open: null };
