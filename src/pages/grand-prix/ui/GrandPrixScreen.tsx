@@ -5,6 +5,8 @@ import { AppText } from '@/shared/ui/AppText';
 import { Card } from '@/shared/ui/Card';
 import { ChannelButtons } from '@/entities/broadcast/ui/ChannelButtons';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
+import { ShareButton } from '@/features/share/ui/ShareButton';
+import { grandPrixShareMessage } from '@/features/share/lib/shareText';
 import { useNotifications } from '@/features/reminders/model/NotificationsContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { useGrandPrix } from '@/shared/api/queries';
@@ -92,7 +94,20 @@ export default function GrandPrixScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >
-      <Stack.Screen options={{ title: competition.name }} />
+      <Stack.Screen
+        options={{
+          title: competition.name,
+          headerRight: () => (
+            <ShareButton
+              accessibilityLabel="Compartilhar o GP"
+              testID="share-grand-prix"
+              message={() =>
+                grandPrixShareMessage(sessions, competition.name, Date.now())
+              }
+            />
+          ),
+        }}
+      />
 
       <View style={styles.header}>
         <AppText

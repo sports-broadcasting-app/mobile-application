@@ -38,7 +38,6 @@ jest.mock('@/shared/api/database', () => ({
   deleteFavorite: jest.fn(async () => {}),
   getFavorites: jest.fn(async () => ({})),
   getMatchesBetween: jest.fn(async () => []),
-  getNextMatches: jest.fn(async () => []),
   getSessionsBetween: jest.fn(async () => []),
   getNextSessions: jest.fn(async () => []),
   getEventStarts: jest.fn(async () => []),
@@ -99,11 +98,12 @@ describe('Formula 1 on the Home', () => {
     ).toBeTruthy();
   });
 
-  it('lists coming sessions on an empty day', async () => {
+  it('keeps an empty day empty: other days are on the strip', async () => {
+    (getSessionsBetween as jest.Mock).mockResolvedValue([]);
     (getNextSessions as jest.Mock).mockResolvedValue([raceSessions[2]]);
     render(<HomeScreen />);
-    fireEvent.press(await screen.findByTestId('session-row-7238'));
-    expect(mockPush).toHaveBeenCalledWith('/grand-prix/gp-do-catar-2026');
+    expect(await screen.findByText('Nenhum jogo neste dia')).toBeTruthy();
+    expect(screen.queryByTestId('session-row-7238')).toBeNull();
   });
 
   it('offers Formula 1 once to installs that chose before it existed', async () => {

@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { AppText } from '@/shared/ui/AppText';
 import { ChannelButtons } from '@/entities/broadcast/ui/ChannelButtons';
+import { ShareButton } from '@/features/share/ui/ShareButton';
+import { matchShareMessage } from '@/features/share/lib/shareText';
 import { MatchTimeline } from './MatchTimeline';
 import { PeriodScoreboard } from './PeriodScoreboard';
 import { TeamCircle } from '@/entities/team/ui/TeamCircle';
@@ -10,6 +12,7 @@ import { useTheme } from '@/shared/theme/ThemeContext';
 import { useMatch, useTeamsById } from '@/shared/api/queries';
 import { Team } from '@/shared/api/snapshot';
 import { formatMatchDate } from '@/shared/lib/date';
+import { getCompetition } from '@/shared/config/competitions';
 import {
   goalsByPeriod,
   periodName,
@@ -89,7 +92,23 @@ export default function MatchDetailScreen() {
       contentContainerStyle={styles.content}
     >
       <Stack.Screen
-        options={{ title: formatRound(match.roundLabel) || 'Jogo' }}
+        options={{
+          title: formatRound(match.roundLabel) || 'Jogo',
+          headerRight: () => (
+            <ShareButton
+              accessibilityLabel="Compartilhar o jogo"
+              testID="share-match"
+              message={() =>
+                matchShareMessage(
+                  match,
+                  homeTeam,
+                  awayTeam,
+                  getCompetition(match.competition).name,
+                )
+              }
+            />
+          ),
+        }}
       />
 
       <View style={styles.teams}>

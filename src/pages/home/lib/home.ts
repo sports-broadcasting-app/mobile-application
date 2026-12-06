@@ -15,9 +15,6 @@ import { sportChips } from '@/entities/competition/lib/sportChips';
 
 /** The rules of the Jogos screen, apart from what draws them. */
 
-/** Below this many games a day looks empty: the next ones fill it. */
-export const FEW_MATCHES = 3;
-
 export interface HomeSection {
   key: string;
   title: string;
@@ -31,9 +28,6 @@ export interface ChipOption {
   label: string;
   sport?: Sport;
 }
-
-export type NextItem =
-  { match: Match; session: null } | { match: null; session: RaceSession };
 
 const sportOf = (slug: CompetitionSlug) => getCompetition(slug).sport;
 
@@ -105,21 +99,6 @@ export function sectionDetail(section: HomeSection): string | undefined {
     : plural(section.matches.length, 'jogo', 'jogos');
 }
 
-/** Coming games and sessions in one list, soonest first. */
-export function mergeNext(
-  matches: Match[],
-  sessions: RaceSession[],
-  limit = 6,
-): NextItem[] {
-  const items: NextItem[] = [
-    ...matches.map((match) => ({ match, session: null })),
-    ...sessions.map((session) => ({ match: null, session })),
-  ];
-  const start = (item: NextItem) =>
-    Date.parse((item.match ?? item.session).startsAt);
-  return items.sort((a, b) => start(a) - start(b)).slice(0, limit);
-}
-
 /**
  * The chip row. One chip per sport; a sport with a single followed
  * competition shows that competition (Brasileirão, F1). A sport with 2+
@@ -172,16 +151,6 @@ export function homeTitle(filter: CompetitionFilter): string {
 /** Only Formula 1 in view: sessions, not games. */
 export const onlySessions = (scope: CompetitionSlug[]) =>
   scope.every((slug) => sportOf(slug) === 'automobilismo');
-
-export function nextTitle(
-  filter: CompetitionFilter,
-  scope: CompetitionSlug[],
-): string {
-  if (onlySessions(scope)) return 'Próximas sessões';
-  return isCompetitionSlug(filter)
-    ? `Próximos jogos · ${getCompetition(filter).label}`
-    : 'Próximos jogos';
-}
 
 /** The next weekend of a series, for the news card. */
 export function describeNext(sessions: RaceSession[]): string | undefined {

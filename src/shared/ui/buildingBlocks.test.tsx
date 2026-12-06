@@ -10,7 +10,6 @@ import { CheckRow } from './CheckRow';
 import { IconButton } from './IconButton';
 import { IconTile } from './IconTile';
 import { SheetFrame } from './SheetFrame';
-import { ScheduleRow } from './ScheduleRow';
 import { SportToggleRow } from './SportToggleRow';
 import { SwitchRow } from './SwitchRow';
 import { openLink } from '@/shared/lib/links';
@@ -154,42 +153,7 @@ describe('IconTile and Card', () => {
   });
 });
 
-describe('ScheduleRow and BroadcasterPill', () => {
-  const row = (props: Partial<Parameters<typeof ScheduleRow>[0]>) =>
-    render(
-      <ScheduleRow
-        when="sex 27 · 18:30"
-        title="Sesi Bauru × São José"
-        accessibilityLabel="Sesi Bauru contra São José"
-        testID="row"
-        {...props}
-      />,
-    );
-
-  it('shows the first channel as a pill', () => {
-    row({ channel: 'SporTV 2' });
-    expect(screen.getByTestId('broadcaster-pill-SporTV 2')).toBeTruthy();
-    expect(screen.queryByText('a definir')).toBeNull();
-  });
-
-  it('says "a definir" without a channel, unless told not to', () => {
-    row({});
-    expect(screen.getByText('a definir')).toBeTruthy();
-    screen.unmount();
-    row({ showTbd: false });
-    expect(screen.queryByText('a definir')).toBeNull();
-  });
-
-  it('is a button only with an action', () => {
-    const onPress = jest.fn();
-    row({ onPress, accessibilityHint: 'Abre os detalhes do jogo' });
-    fireEvent.press(screen.getByTestId('row'));
-    expect(onPress).toHaveBeenCalled();
-    expect(screen.getByTestId('row').props.accessibilityHint).toBe(
-      'Abre os detalhes do jogo',
-    );
-  });
-
+describe('BroadcasterPill', () => {
   it('draws the pill in two sizes', () => {
     render(
       <>

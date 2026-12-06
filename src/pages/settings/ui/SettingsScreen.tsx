@@ -3,6 +3,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppearancePicker } from '@/features/choose-theme/ui/AppearancePicker';
+import { ShareAppRow } from '@/features/share/ui/ShareAppRow';
 import { AppText } from '@/shared/ui/AppText';
 import { Card } from '@/shared/ui/Card';
 import { ReminderToggle } from '@/features/reminders/ui/ReminderToggle';
@@ -213,6 +214,11 @@ export default function SettingsScreen() {
 
         <SectionHeader title="Aparência" style={styles.sectionHeader} />
         <AppearancePicker />
+
+        <SectionHeader title="Onde Passa" style={styles.sectionHeader} />
+        <Card style={styles.group}>
+          <ShareAppRow />
+        </Card>
       </ScrollView>
 
       <SessionRemindersSheet

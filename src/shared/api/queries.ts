@@ -7,7 +7,6 @@ import {
   getGrandPrix,
   getMatch,
   getMatchesBetween,
-  getNextMatches,
   getNextSessions,
   getRankings,
   getSeasonActivity,
@@ -68,19 +67,6 @@ export function useDayMatches(day: Date) {
   return useQuery({
     queryKey: ['matches', start, dataVersion],
     queryFn: () => getMatchesBetween(start, end),
-  });
-}
-
-export function useNextMatches(
-  fromMs: number,
-  competitions: CompetitionSlug[],
-  enabled: boolean,
-) {
-  const { dataVersion } = useSync();
-  return useQuery({
-    queryKey: ['nextMatches', fromMs, competitions.join(','), dataVersion],
-    queryFn: () => getNextMatches(fromMs, NEXT_MATCHES_LIMIT, competitions),
-    enabled,
   });
 }
 
