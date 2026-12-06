@@ -7,7 +7,6 @@ import {
   getLastSyncAt,
   getMatch,
   getMatchesBetween,
-  getNextMatches,
   getSeasonActivity,
   getStandings,
   getTeams,
@@ -122,16 +121,6 @@ describe('database', () => {
     const { start, end } = getDayBounds(new Date(2026, 10, 1));
     const matches = await getMatchesBetween(start, end);
     expect(matches.map((match) => match.id)).toEqual(['100']);
-  });
-
-  it('finds the next matches of a competition', async () => {
-    const from = new Date(2026, 9, 1).getTime();
-    expect(await getNextMatches(from, 5, 'masculina')).toHaveLength(1);
-    expect(await getNextMatches(from, 5, 'feminina')).toHaveLength(0);
-    expect(
-      await getNextMatches(from, 5, ['feminina', 'masculina']),
-    ).toHaveLength(1);
-    expect(await getNextMatches(from, 5, [])).toEqual([]);
   });
 
   it('removes matches that left the source', async () => {

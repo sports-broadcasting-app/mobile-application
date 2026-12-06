@@ -34,12 +34,12 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 ## Shared building blocks (PR #52)
 
 - Text is `AppText` only (`variant` + `tone` + `capped`); ESLint blocks `Text` from `react-native` outside `AppText.tsx`. Review: the variant fits the role (a row name is `label`, a date is `caption`), a nested text repeats the parent's `variant`, and `capped` sits on fixed-width or one-line text.
-- Rows with a switch are `SwitchRow`/`SportToggleRow`, rows with a checkbox `CheckRow`, one-line schedules `ScheduleRow`, channel pills `BroadcasterPill`, channel buttons `ChannelButtons`, grouped rows `Card`. A new screen that re-draws one of these by hand is a finding.
+- Rows with a switch are `SwitchRow`/`SportToggleRow`, rows with a checkbox `CheckRow`, channel pills `BroadcasterPill`, channel buttons `ChannelButtons`, grouped rows `Card`. A new screen that re-draws one of these by hand is a finding.
 - PR #52 kept every screen pixel-identical (before/after screenshots on both emulators, diffed below the status bar); the one layout difference is a 1 px shift of the sport name in Android settings.
 
 ## Blocks added with Formula 1 (PR #46)
 
-- `DayStrip` (week strip, `day-<offset>` test ids, dot = `primary`, selected day `primary`/`onPrimary`), `GrandPrixCard` (a weekend in the day list: no "×", one row per session, `BroadcasterPill`), `SessionRow` (the `MatchRow` of a session), `NewsCard` (a new competition, `primarySoft` with `primary` border, two `Button`s), `SessionRemindersSheet` (`ThemedSwitch` per session kind), `SegmentedChips` options with `sport` draw a `SportIcon` in the chip's text color. The flag icon (`automobilismo`) follows the sport icon rules: 2 pt stroke, filled = solid cloth with knocked-out squares.
+- `DayStrip` (week strip, `day-<offset>` test ids, dot = `primary`, selected day `primary`/`onPrimary`), `GrandPrixCard` (a weekend in the day list: no "×", one row per session, `BroadcasterPill`), `NewsCard` (a new competition, `primarySoft` with `primary` border, two `Button`s), `SessionRemindersSheet` (`ThemedSwitch` per session kind), `SegmentedChips` options with `sport` draw a `SportIcon` in the chip's text color. The flag icon (`automobilismo`) follows the sport icon rules: 2 pt stroke, filled = solid cloth with knocked-out squares.
 - Tiny circles (under ~8 pt) are drawn with `react-native-svg`, not a `View` with `borderRadius`: Android 17 drew the strip's 6 pt dot as a square even with `radius.pill` (seen on the Pixel 6a emulator, PR #46). A scrollable `SegmentedChips` row scrolls the selected chip into view (it could sit past the edge when picked from the other tab). The Home has one chip row: a sport with 2+ competitions swaps it for them, led by a 36 pt round back chip (`surfaceAlt`, `controlBorder`, `chevron-left`, hitSlop to 44, label "Voltar para todos os esportes"); never a second row (PR #49).
 
 ## Glass tab bar (PR #56)

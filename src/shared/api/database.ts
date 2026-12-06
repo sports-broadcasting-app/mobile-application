@@ -358,33 +358,6 @@ export async function getMatchesBetween(
 }
 
 /**
- * The next matches from `fromMs` on, soonest first. `competitions` limits
- * them to one competition or to a list (an empty list gives none).
- */
-export async function getNextMatches(
-  fromMs: number,
-  limit: number,
-  competitions?: CompetitionSlug | CompetitionSlug[],
-): Promise<Match[]> {
-  const list =
-    competitions === undefined
-      ? null
-      : Array.isArray(competitions)
-        ? competitions
-        : [competitions];
-  if (list && list.length === 0) return [];
-
-  const inList = list ? `AND competition IN (${placeholders(list)})` : '';
-  return queryRows(
-    `SELECT payload FROM matches
-      WHERE startsAtMs >= ? ${inList}
-      ORDER BY startsAtMs ASC LIMIT ?`,
-    [fromMs, ...(list ?? []), limit],
-    isMatch,
-  );
-}
-
-/**
  * Scheduled matches of the favorite teams from `fromMs` on, soonest first.
  * Each favorite is matched within its own competition, since team ids of
  * different sources are not guaranteed to be distinct.

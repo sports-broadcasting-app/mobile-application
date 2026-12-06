@@ -1,12 +1,11 @@
 import { renderHook } from '@testing-library/react-native';
 import { useHomeDay } from './useHomeDay';
-import { footballMatch, scheduledMatch } from '@/test/fixtures';
+import { scheduledMatch } from '@/test/fixtures';
 
 jest.mock('@/entities/team/model/FavoritesContext', () => ({
   useFavorites: () => ({ favorites: { masculina: '1' } }),
 }));
 
-const mockNextMatches = jest.fn();
 jest.mock('@/shared/api/queries', () => ({
   sortForDisplay: (matches: unknown[]) => matches,
   useDayMatches: () => {
@@ -20,16 +19,10 @@ jest.mock('@/shared/api/queries', () => ({
   },
   useDaySessions: () => ({ data: [] }),
   useEventDays: () => new Set<number>(),
-  useNextMatches: (...args: unknown[]) => mockNextMatches(...args),
-  useNextSessions: () => ({ data: [] }),
 }));
 
 describe('useHomeDay', () => {
-  beforeEach(() => {
-    mockNextMatches.mockReturnValue({ data: [footballMatch] });
-  });
-
-  it('splits the day into your teams and the rest, and fills a light day', () => {
+  it('splits the day into your teams and the rest, and shows only that day', () => {
     const { result } = renderHook(() =>
       useHomeDay(new Date(), 0, 'todos', ['masculina', 'serie-a']),
     );
@@ -38,13 +31,8 @@ describe('useHomeDay', () => {
       'serie-a',
     ]);
     expect(result.current.isEmpty).toBe(false);
-    // Two games is under three: the next ones are asked and shown.
-    expect(mockNextMatches).toHaveBeenLastCalledWith(
-      expect.any(Number),
-      ['masculina', 'serie-a'],
-      true,
-    );
-    expect(result.current.next).toHaveLength(1);
+    // Nothing from other days, even on a light day.
+    expect(result.current).not.toHaveProperty('next');
     expect(result.current.isFavoriteMatch(scheduledMatch)).toBe(true);
   });
 });

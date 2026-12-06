@@ -77,7 +77,8 @@ iOS and Android; icons only, the active tab shows its name):
                                  with 2+ swaps the same row for ‹ · Superliga M · Superliga F, ‹ back to Todos, the picked one
                                  again back to the sport) + "Editar" (Suas competições sheet);
                                  "Todos" groups the day: Seus times first, then one section per competition (F1: GrandPrixCard);
-                                 a day with fewer than 3 games is filled with the next games and sessions;
+                                 only the picked day (an empty day says so; the strip's dots show the others);
+                                 tapping a game opens WatchSheet (open the channel, details, "Compartilhar jogo");
                                  NewsCard offers once a new competition of a sport the user does not follow;
                                  ViewToggle beside the title: Cards (the sections above) or Agenda (AgendaList: the day by time,
                                  a line at now, today's finished games folded), kept in @home_view
@@ -85,11 +86,11 @@ iOS and Android; icons only, the active tab shows its name):
                                  ‹ · its competitions; `standingsChipRow`): title = competition name (+ "Transferências" link), compact table
                                  (STANDINGS_TABLE: few columns, the ranking one last in bold), cut lines (STANDINGS_CUTS), header tap = legend
   Configuracoes (/configuracoes) → reminders switch; Esportes e competições (sport switch, competition checks (2+ competitions or `listsCompetitions`: football, motorsport ("Esporte a motor")), team sheet;
-                                 F1: "Avisos" → SessionRemindersSheet by session kind); theme
+                                 F1: "Avisos" → SessionRemindersSheet by session kind); theme; Onde Passa: "Compartilhar o Onde Passa"
 
 Stack over tabs:
-  MatchDetailScreen (/match/[id]) → score, sets, channel links
-  GrandPrixScreen (/grand-prix/[id]) → F1 weekend: session now/next with channel buttons, sessions by day, a bell per session kind
+  MatchDetailScreen (/match/[id]) → score, sets, channel links; share icon in the header
+  GrandPrixScreen (/grand-prix/[id]) → F1 weekend: session now/next with channel buttons, sessions by day, a bell per session kind; share icon
   TransfersScreen (/transferencias) → season transfers, favorite team first; opened from Classificacao, link hidden while there are none
 ```
 
@@ -313,7 +314,7 @@ Named by role, never by component (no `watchBtnBg`): reuse these before adding o
 
 - `spacing`, `radius`, `typography`, `iconSize`, `shadows`: use them instead of numbers.
 - `touchTarget` (44): minimum height of anything tappable; small links get `hitSlop`.
-- `maxFontScale` (1.3): `<AppText capped>` on text in fixed-width columns or one-line chips (`ScheduleRow`, `StandingsList`, `SegmentedChips`, pills, `MatchCard` names, score and buttons) and on screen titles. Free text scales without a cap and wraps; boxes that hold text use `minHeight`, not `height`.
+- `maxFontScale` (1.3): `<AppText capped>` on text in fixed-width columns or one-line chips (`StandingsList`, `SegmentedChips`, pills, `MatchCard` names, score and buttons) and on screen titles. Free text scales without a cap and wraps; boxes that hold text use `minHeight`, not `height`.
 - `sectionLabel`: the uppercase label style.
 - **`SectionHeader`** (`title`, `icon`, `detail`): every label above a group of rows. Don't restyle a `Text` for it.
 - **`Button`** (`primary` | `secondary` | `plain`, `icon`, `disabled`): every full-width action. Disabled primary turns `surfaceAlt`.
@@ -322,7 +323,8 @@ Named by role, never by component (no `watchBtnBg`): reuse these before adding o
 - **`AppText`** (`variant`, `tone`, `capped`): every text. Variants by role (`caption`, `captionMedium`, `captionStrong`, `meta`, `body`, `bodyStrong`, `rowTitle`, `label`, `labelStrong`, `heading`, `screenTitle`, `tiny`) carry size and weight; `tone` is the theme color (`primary` default, `secondary`, `tertiary`, `accent`, `onPrimary`, `onLive`, `error`, `section`, `inherit` for text inside text). A one-off (the big score) takes the nearest variant plus `style`. ESLint forbids importing `Text` from `react-native` outside `AppText.tsx`. Text inside text needs the parent's `variant` (a nested `AppText` sets its own size).
 - **`Card`**: a group of rows on `surface`, `radius.lg`, clipped. **`IconTile`**: an icon on the `surfaceAlt` well (36 sheets, 34 settings, 40 onboarding, `active` = `primary`).
 - **`SwitchRow`** (`label`, `detail`, `leading`, switch) and its sport form **`SportToggleRow`**; **`CheckRow`** (`label`, `detail`, `checked`, `locked` with its hint) over **`Checkbox`** (`square` 24, `round` 22). The sheet, settings and onboarding are built from these.
-- **`ScheduleRow`** (when · title · `BroadcasterPill` or "a definir"): `MatchRow` and `SessionRow` are thin adapters over it. **`BroadcasterPill`** (`sm` in cards, `md` at the end of a row) is the only channel pill.
+- **`BroadcasterPill`** (`sm` in cards, `md` at the end of a row) is the only channel pill.
+- **Sharing** (`src/features/share`): `ShareButton` (header icon, `SHARE_ICON` from `shared/ui/shareIcon.ts`: box-and-arrow on iOS, three dots on Android), `ShareAppRow` (Configurações), texts in `lib/shareText.ts` (`matchShareMessage`, `grandPrixShareMessage`, `APP_SHARE_MESSAGE`; competition full name, channels, `SHARE_URL` = https://onde-passa.app, the site with both store buttons), sent with React Native `Share.share({ message })`. `WatchSheet` takes `onShare` from the Home (a feature never imports another).
 - **`SheetFrame`** (modal, backdrop, handle, keyboard lift) under every sheet; **`BottomSheet`** is its titled form (`closeButton`: a round X beside the title, for a sheet with no "Pronto", such as `TeamSheet`). **`IconButton`**: a round icon-only button (back).
 - **`GlassTabBar`** / **`TabBarButton`** / **`GlassSurface`**: the tab bar. `GlassSurface` picks the material (`glassMaterial()`): Liquid Glass (`expo-glass-effect`) on iOS 26, `expo-blur` + `glass` fill on older iOS and Android 12+ (blurring the `BlurTargetView` around the screens), plain `surface` below Android 12. `GlassTabBar` spans the screen less 20 pt per side; `TabBarButton` is a 52 pt pill; its icon is `TabIcon` (SVG layers in `tabIconPaths.ts`: calendar, cup and six-lobe gear with the play, 26 pt), outline in `controlText` when inactive, filled `primary` when active, with its own motion when it becomes active (calendar page drops, cup is lifted, gear turns; `useReduceMotion` skips it); the switch itself is an `Animated` timeline of the tab's share, the name's width and the lens. Tab screens pad their scroll end with `useTabBarSpace()` (content scrolls under the glass).
 - **`ChannelButtons`**: "Assistir no X" per channel or "Transmissão a definir"; links open through `openLink` / `openChannel` (`src/shared/lib/links.ts`), never `Linking.openURL` directly.

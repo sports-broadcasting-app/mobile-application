@@ -7,6 +7,7 @@ import { openLink } from '@/shared/lib/links';
 import { getChannelUrl } from '@/entities/broadcast/lib/broadcast';
 import { getTeamName } from '@/shared/lib/teamName';
 import { spacing } from '@/shared/theme/designTokens';
+import { SHARE_ICON } from '@/shared/ui/shareIcon';
 
 interface WatchSheetProps {
   match: Match | null;
@@ -14,6 +15,8 @@ interface WatchSheetProps {
   awayTeam?: Team | undefined;
   onClose: () => void;
   onDetails: (match: Match) => void;
+  /** Shares the game (the Home wires the share feature in). */
+  onShare?: ((match: Match) => void) | undefined;
 }
 
 /**
@@ -26,6 +29,7 @@ export function WatchSheet({
   awayTeam,
   onClose,
   onDetails,
+  onShare,
 }: WatchSheetProps) {
   const visible = match !== null;
 
@@ -92,6 +96,18 @@ export function WatchSheet({
           if (match) onDetails(match);
         }}
       />
+
+      {onShare && (
+        <Button
+          label="Compartilhar jogo"
+          variant="secondary"
+          icon={SHARE_ICON}
+          testID="watch-share"
+          onPress={() => {
+            if (match) onShare(match);
+          }}
+        />
+      )}
 
       <Button
         label="Cancelar"

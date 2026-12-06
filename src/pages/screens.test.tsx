@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@/test/utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Share } from 'react-native';
 import SettingsScreen from '@/pages/settings/ui/SettingsScreen';
 import HomeScreen from '@/pages/home/ui/HomeScreen';
 import MatchDetailScreen from '@/pages/match/ui/MatchDetailScreen';
@@ -12,7 +13,6 @@ import {
   getFavorites,
   getMatch,
   getMatchesBetween,
-  getNextMatches,
   getSeasonActivity,
   getStandings,
   getTeams,
@@ -51,7 +51,6 @@ jest.mock('@/shared/api/database', () => ({
   getFavorites: jest.fn(async () => ({})),
   getMatch: jest.fn(),
   getMatchesBetween: jest.fn(async () => []),
-  getNextMatches: jest.fn(async () => []),
   getSessionsBetween: jest.fn(async () => []),
   getNextSessions: jest.fn(async () => []),
   getEventStarts: jest.fn(async () => []),
@@ -83,7 +82,6 @@ beforeEach(() => {
   (getFavorites as jest.Mock).mockResolvedValue({});
   (getSeasonActivity as jest.Mock).mockResolvedValue([]);
   mockDayMatches([]);
-  (getNextMatches as jest.Mock).mockResolvedValue([]);
   (getTransfers as jest.Mock).mockResolvedValue([]);
   (countTransfers as jest.Mock).mockResolvedValue(0);
 });
@@ -102,6 +100,21 @@ describe('HomeScreen', () => {
       'https://www.youtube.com/@getv',
     );
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('shares a game from the where-to-watch sheet', async () => {
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    mockDayMatches([scheduledMatch]);
+    render(<HomeScreen />);
+    fireEvent.press(await screen.findByTestId('match-card-100'));
+    fireEvent.press(screen.getByTestId('watch-share'));
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    const [[{ message }]] = share.mock.calls as [[{ message: string }]];
+    expect(message).toMatch(/ x .* · Superliga Masculina\n.*GE TV/);
+    expect(message).toContain('https://onde-passa.app');
+    share.mockRestore();
   });
 
   it('lists the day by time in Agenda, and keeps the choice', async () => {
@@ -179,11 +192,10 @@ describe('HomeScreen', () => {
     );
   });
 
-  it('suggests next matches on an empty day', async () => {
-    (getNextMatches as jest.Mock).mockResolvedValue([scheduledMatch]);
+  it('says an empty day is empty, with nothing from other days', async () => {
     render(<HomeScreen />);
-    expect(await screen.findByText('Próximos jogos')).toBeTruthy();
-    expect(await screen.findByTestId('match-row-100')).toBeTruthy();
+    expect(await screen.findByText('Nenhum jogo neste dia')).toBeTruthy();
+    expect(screen.queryByText(/^Próxim/)).toBeNull();
   });
 
   it('tells when the data is not fresh', async () => {
@@ -265,21 +277,11 @@ describe('HomeScreen', () => {
     expect(screen.queryByText('Superliga F')).toBeNull();
   });
 
-  it('fills a day with few games with the next ones', async () => {
+  it('shows only the day picked, even with few games', async () => {
     mockDayMatches([scheduledMatch]);
-    (getNextMatches as jest.Mock).mockResolvedValue([
-      { ...scheduledMatch, id: '102' },
-    ]);
     render(<HomeScreen />);
-    fireEvent.press(await screen.findByText('Vôlei'));
-    fireEvent.press(await screen.findByText('Superliga M'));
-    expect(
-      await screen.findByText('Próximos jogos · Superliga M'),
-    ).toBeTruthy();
-    expect(await screen.findByTestId('match-row-102')).toBeTruthy();
-    expect(getNextMatches).toHaveBeenLastCalledWith(expect.any(Number), 6, [
-      'masculina',
-    ]);
+    expect(await screen.findByTestId('match-card-100')).toBeTruthy();
+    expect(screen.queryByText(/^Próxim/)).toBeNull();
   });
 });
 

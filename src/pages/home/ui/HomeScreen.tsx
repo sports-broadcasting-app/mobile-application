@@ -11,19 +11,18 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '@/features/ads/ui/AdBanner';
 import { AppText } from '@/shared/ui/AppText';
-import { Card } from '@/shared/ui/Card';
 import { CompetitionsSheet } from '@/features/follow-competitions/ui/CompetitionsSheet';
 import { AgendaList } from './AgendaList';
 import { DayStrip } from './DayStrip';
 import { GrandPrixCard } from './GrandPrixCard';
 import { IconButton } from '@/shared/ui/IconButton';
 import { MatchCard } from './MatchCard';
-import { MatchRow } from './MatchRow';
 import { NewsCard } from '@/features/follow-competitions/ui/NewsCard';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
-import { SessionRow } from '@/entities/session/ui/SessionRow';
 import { ViewToggle } from './ViewToggle';
 import { WatchSheet } from '@/features/watch-match/ui/WatchSheet';
+import { shareMessage } from '@/features/share/api/share';
+import { matchShareMessage } from '@/features/share/lib/shareText';
 import { SegmentedChips } from '@/shared/ui/SegmentedChips';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useSeasonCompetitions } from '@/entities/competition/model/useSeasonCompetitions';
@@ -34,6 +33,7 @@ import { useHomeView } from '../model/useHomeView';
 import { buildAgenda } from '../lib/agenda';
 import { useNextSessions, useTeamsById } from '@/shared/api/queries';
 import { Match } from '@/shared/api/snapshot';
+import { getCompetition } from '@/shared/config/competitions';
 import {
   formatDay,
   formatRelativeSync,
@@ -44,7 +44,6 @@ import {
   chipRow,
   describeNext,
   homeTitle,
-  nextTitle,
   onlySessions,
   scopeOf,
   sectionDetail,
@@ -83,8 +82,12 @@ export default function HomeScreen() {
     () => scopeOf(filter, followed, followedIn),
     [filter, followed, followedIn],
   );
-  const { day, sections, isEmpty, next, eventDays, isFavoriteMatch } =
-    useHomeDay(today, offset, filter, scope);
+  const { day, sections, isEmpty, eventDays, isFavoriteMatch } = useHomeDay(
+    today,
+    offset,
+    filter,
+    scope,
+  );
   const chips = chipRow(filter, followedSports, followedIn);
   const [view, setView] = useHomeView();
   const now = Date.now();
@@ -124,20 +127,6 @@ export default function HomeScreen() {
         // Section headers and the title already name the competition,
         // except in "Seus times", which mixes them.
         showCompetition={inMine}
-        onPress={() => setSelected(match)}
-      />
-    ) : null;
-  };
-
-  // Matches on other days are a compact list: the day's games get the cards.
-  const renderNextMatch = (match: Match) => {
-    const teams = teamsOf(match);
-    return teams ? (
-      <MatchRow
-        key={match.id}
-        match={match}
-        {...teams}
-        favorite={isFavoriteMatch(match)}
         onPress={() => setSelected(match)}
       />
     ) : null;
@@ -290,27 +279,6 @@ export default function HomeScreen() {
               : 'Nenhum jogo neste dia'}
           </AppText>
         )}
-        {next.length > 0 && (
-          <>
-            <SectionHeader
-              title={nextTitle(filter, scope)}
-              style={styles.sectionHeader}
-            />
-            <Card style={styles.nextList}>
-              {next.map(({ match, session }) =>
-                match ? (
-                  renderNextMatch(match)
-                ) : session ? (
-                  <SessionRow
-                    key={session.id}
-                    session={session}
-                    onPress={() => openGrandPrix(session.grandPrixId)}
-                  />
-                ) : null,
-              )}
-            </Card>
-          </>
-        )}
 
         <AdBanner />
       </ScrollView>
@@ -323,6 +291,18 @@ export default function HomeScreen() {
         onDetails={(match) => {
           setSelected(null);
           router.push(`/match/${match.id}`);
+        }}
+        onShare={(match) => {
+          const teams = teamsOf(match);
+          if (!teams) return;
+          shareMessage(
+            matchShareMessage(
+              match,
+              teams.homeTeam,
+              teams.awayTeam,
+              getCompetition(match.competition).name,
+            ),
+          ).catch(() => {});
         }}
       />
       <CompetitionsSheet visible={editing} onClose={() => setEditing(false)} />
@@ -370,10 +350,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.xs,
     minHeight: 36,
-    paddingHorizontal: spacing.md,
-  },
-  nextList: {
-    marginHorizontal: spacing.lg,
     paddingHorizontal: spacing.md,
   },
   empty: {

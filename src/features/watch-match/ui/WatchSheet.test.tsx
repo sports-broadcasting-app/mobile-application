@@ -77,4 +77,30 @@ describe('WatchSheet', () => {
     fireEvent.press(screen.getByTestId('watch-cancel'));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('shares the game only when the screen offers it', () => {
+    const onShare = jest.fn();
+    const { rerender } = render(
+      <WatchSheet
+        match={scheduledMatch}
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+        onClose={jest.fn()}
+        onDetails={jest.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('watch-share')).toBeNull();
+    rerender(
+      <WatchSheet
+        match={scheduledMatch}
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+        onClose={jest.fn()}
+        onDetails={jest.fn()}
+        onShare={onShare}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('watch-share'));
+    expect(onShare).toHaveBeenCalledWith(scheduledMatch);
+  });
 });

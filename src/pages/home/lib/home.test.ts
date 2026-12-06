@@ -3,8 +3,6 @@ import {
   chipRow,
   describeNext,
   homeTitle,
-  mergeNext,
-  nextTitle,
   onlySessions,
   scopeOf,
   sectionDetail,
@@ -54,14 +52,6 @@ describe('Jogos rules', () => {
       isFavoriteMatch: () => true,
     });
     expect(only).toMatchObject({ key: 'all', title: '' });
-  });
-
-  it('merges coming games and sessions, soonest first', () => {
-    const next = mergeNext([footballMatch], raceSessions, 2);
-    expect(next.map((item) => (item.match ?? item.session).id)).toEqual([
-      footballMatch.id,
-      raceSessions[0]!.id,
-    ]);
   });
 
   it('builds the chip row by sport, and swaps it for a sport with 2+', () => {
@@ -123,15 +113,11 @@ describe('Jogos rules', () => {
     setCompetitionCatalog([]);
   });
 
-  it('names the screen and the next list', () => {
+  it('names the screen', () => {
     expect(homeTitle('todos')).toBe('Jogos');
     expect(homeTitle('volei')).toBe('Vôlei');
     expect(homeTitle('feminina')).toBe('Superliga Feminina');
-    expect(nextTitle('masculina', ['masculina'])).toBe(
-      'Próximos jogos · Superliga M',
-    );
     expect(onlySessions(['f1'])).toBe(true);
-    expect(nextTitle('f1', ['f1'])).toBe('Próximas sessões');
     expect(describeNext(raceSessions)).toMatch(/^O próximo é o GP do Catar/);
     expect(describeNext([])).toBeUndefined();
   });

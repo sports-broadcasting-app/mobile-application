@@ -7,16 +7,15 @@ import {
   useDayMatches,
   useDaySessions,
   useEventDays,
-  useNextMatches,
-  useNextSessions,
 } from '@/shared/api/queries';
 import type { CompetitionSlug, Match } from '@/shared/api/snapshot';
 import { addDays, getDayBounds } from '@/shared/lib/date';
-import { buildSections, FEW_MATCHES, mergeNext } from '../lib/home';
+import { buildSections } from '../lib/home';
 
 /**
  * Everything the Jogos screen shows for one day: its games and sessions in
- * sections, whether to fill it with the next ones, and the strip's dots.
+ * sections, and the strip's dots. Only that day: other days are a tap on
+ * the strip away, and mixing them in read as if they were on the day picked.
  */
 export function useHomeDay(
   today: Date,
@@ -69,20 +68,10 @@ export function useHomeDay(
 
   const total = matches.length + sessions.length;
   const loaded = dayMatches !== undefined && daySessions !== undefined;
-  const showNext = loaded && total < FEW_MATCHES;
-  const nextFrom = getDayBounds(day).end;
-  const { data: nextMatches } = useNextMatches(nextFrom, scope, showNext);
-  const { data: nextSessions } = useNextSessions(nextFrom, scope, showNext);
-  const next = useMemo(
-    () => (showNext ? mergeNext(nextMatches ?? [], nextSessions ?? []) : []),
-    [showNext, nextMatches, nextSessions],
-  );
-
   return {
     day,
     sections,
     isEmpty: loaded && total === 0,
-    next,
     eventDays,
     isFavoriteMatch,
   };
