@@ -176,7 +176,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       const teamsById = new Map(teams.map((team) => [team.id, team]));
       await replaceScheduledReminders(
         sortReminders([
-          ...buildReminders(matches, teamsById, now),
+          ...buildReminders(matches, teamsById, now, favorites),
           ...buildSessionReminders(sessions, now),
         ]),
       );

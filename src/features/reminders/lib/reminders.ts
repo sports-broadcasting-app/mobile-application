@@ -2,6 +2,7 @@ import { getCompetition } from '@/shared/config/competitions';
 import { Match, RaceSession, Team } from '@/shared/api/snapshot';
 import { formatTime } from '@/shared/lib/date';
 import { getTeamName } from '@/shared/lib/teamName';
+import { getNickname, nicknameTitle } from '@/entities/team/lib/nicknames';
 
 /** How long before kickoff the reminder fires. */
 export const REMINDER_LEAD_MINUTES = 30;
@@ -22,12 +23,16 @@ export interface Reminder {
 
 /**
  * One reminder per scheduled match that is still far enough ahead to warn
- * about. Matches whose teams are unknown are skipped.
+ * about. Matches whose teams are unknown are skipped. A football club with
+ * a nickname (the favorite of that competition) gets a title in the fans'
+ * voice, "Vai começar o jogo do Mengão!", with the teams in the body.
  */
 export function buildReminders(
   matches: Match[],
   teamsById: Map<string, Team>,
   now: number,
+  /** Competition → favorite team id. */
+  favorites: Partial<Record<string, string>> = {},
 ): Reminder[] {
   const reminders: Reminder[] = [];
 
@@ -45,13 +50,28 @@ export function buildReminders(
         ? `Onde passa: ${match.channels.join(', ')}`
         : 'Transmissão a confirmar';
 
+    const info = getCompetition(match.competition);
+    const teams = `${getTeamName(home.name)} x ${getTeamName(away.name)}`;
+    const favoriteId = favorites[match.competition];
+    const favorite =
+      favoriteId === home.id ? home : favoriteId === away.id ? away : null;
+    const nickname =
+      favorite && info.sport === 'futebol' ? getNickname(favorite.name) : null;
+
     reminders.push({
       id: `match-${match.id}`,
       matchId: match.id,
       path: `/match/${match.id}`,
       fireAt,
-      title: `${getTeamName(home.name)} x ${getTeamName(away.name)} em ${REMINDER_LEAD_MINUTES} min`,
-      body: `${getCompetition(match.competition).label} · ${formatTime(match.startsAt)} · ${where}`,
+      ...(nickname
+        ? {
+            title: nicknameTitle(nickname, match.id, REMINDER_LEAD_MINUTES),
+            body: `${teams} · ${formatTime(match.startsAt)} · ${where}`,
+          }
+        : {
+            title: `${teams} em ${REMINDER_LEAD_MINUTES} min`,
+            body: `${info.label} · ${formatTime(match.startsAt)} · ${where}`,
+          }),
     });
   }
 
