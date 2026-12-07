@@ -221,7 +221,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 - A tap on what is picked goes one step back: a competition to its sport (Home) or to the sports row (Standings, value kept); on the Home a sport chip in use (a sport of one competition, such as NFL) goes back to "todos". The Standings never let go: a table is always shown.
 - Replaced `chipRow` (home.ts) and `standingsChipRow` (pages/standings/lib). Tests: `competitionChipRow.test.ts`, `CompetitionChips.test.tsx`, `screens.test.tsx`.
 
-## Reminder titles with the clubs' nicknames (PR #NUM)
+## Reminder titles with the clubs' nicknames (PR #75)
 
 - `src/entities/team/lib/nicknames.ts`: `NICKNAMES` (normalized short name → `{ name, article }`: "do Mengão", "da Chape", "dos Reds"), `getNickname(teamName)`, `nicknameTitle(nickname, seed, leadMinutes)` (4 variants, picked by a hash of the match id: the scheduler compares title and body, so a title that changed every run would reschedule the reminder each time). Brasileirão and state-league clubs, plus a few Premier League, La Liga and Italian clubs; only names fans use with pride (owner's review on 2026-12-07: Palmeiras Verdão, Goiás Esmeraldino, Tricolor only for São Paulo, Flu and Imortal for the others, Sport and Avaí both Leão da Ilha).
 - `buildReminders(matches, teamsById, now, favorites)`: football only (`getCompetition(...).sport`), the favorite of the match's competition; then title = nickname line and body = "Home x Away · 16:00 · Onde passa: …". Others keep "Home x Away em 30 min" and the competition in the body. `NotificationsContext` passes its followed favorites.
