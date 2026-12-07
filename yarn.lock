@@ -7298,10 +7298,10 @@ react-native-drawer-layout@^4.2.12:
     color "^4.2.3"
     use-latest-callback "^0.2.4"
 
-react-native-google-mobile-ads@^17.4.0:
-  version "17.4.0"
-  resolved "https://registry.yarnpkg.com/react-native-google-mobile-ads/-/react-native-google-mobile-ads-17.4.0.tgz#ba228bdd7193604780b9e3c1c9ede4a1ff1da6cc"
-  integrity sha512-/0wZPP+vlRPfcZVW6Lh4sOnQlN6HaoqgyB9opjPpTnh4fpT3RjY5SS+NdQyboYcLWTq0hZQLdHmyRQZAZVwCbw==
+react-native-google-mobile-ads@^17.5.0:
+  version "17.5.0"
+  resolved "https://registry.yarnpkg.com/react-native-google-mobile-ads/-/react-native-google-mobile-ads-17.5.0.tgz#78dbea933014b0b711d7408d831504fe87ec923d"
+  integrity sha512-Jk/pbbdAA7Ax0ZpgQKh5MrzAEUhtPLkW+6akuxb0TrZjB7TUUDLkkwMHiuQOV+eqCVXi+o3mr6pW4f2MeYKQ5g==
   dependencies:
     "@iabtcf/core" "^1.5.6"
     use-deep-compare-effect "^1.8.1"
