@@ -45,6 +45,48 @@ describe('buildReminders', () => {
     );
   });
 
+  it('speaks like the fans for a favorite club with a nickname', () => {
+    const match: Match = { ...footballMatch, status: 'scheduled' };
+    const day = Date.parse(match.startsAt) - 24 * 60 * 60 * 1000;
+    const [reminder] = buildReminders([match], teamsById, day, {
+      'serie-a': flamengo.id,
+    });
+    expect(reminder!.title).toMatch(/Mengão/);
+    // The teams move to the body, with the channel.
+    expect(reminder!.body).toBe(
+      'Flamengo x Palmeiras · 18:30 · Onde passa: Premiere',
+    );
+    // Same game, same title: the pending reminder is not rescheduled.
+    expect(
+      buildReminders([match], teamsById, day, { 'serie-a': flamengo.id })[0]!
+        .title,
+    ).toBe(reminder!.title);
+    // The other side's favorite gets its own nickname.
+    expect(
+      buildReminders([match], teamsById, day, { 'serie-a': palmeiras.id })[0]!
+        .title,
+    ).toMatch(/Verdão/);
+  });
+
+  it('keeps the plain title outside football or without a favorite', () => {
+    const [volleyball] = buildReminders(
+      [scheduledMatch],
+      teamsById,
+      longBefore,
+      {
+        masculina: scheduledMatch.homeTeamId,
+      },
+    );
+    expect(volleyball!.title).toBe('Sada Cruzeiro x Vôlei Renata em 30 min');
+    const match: Match = { ...footballMatch, status: 'scheduled' };
+    const [plain] = buildReminders(
+      [match],
+      teamsById,
+      Date.parse(match.startsAt) - 24 * 60 * 60 * 1000,
+    );
+    expect(plain!.title).toBe('Flamengo x Palmeiras em 30 min');
+  });
+
   it('skips matches that are not scheduled or too close to warn', () => {
     const tooClose = kickoff - REMINDER_LEAD_MS + 1;
     expect(buildReminders([scheduledMatch], teamsById, tooClose)).toEqual([]);
