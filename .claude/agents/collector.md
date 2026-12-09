@@ -143,7 +143,7 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 - Probe on 2026-12-06 against the published file: 79 broadcasts, 18 games got a channel (9 of 10 of La Liga round 15, Man United × Coventry on CazéTV, Juventus × Udinese and Inter × Torino on SportyNet). Getafe × Valencia had only highlights.
 - Tests: `scripts/youtube/match.test.ts`, `scripts/youtube/streams.test.ts` (key never in a URL, warning on API errors).
 
-## Champions League: the league phase and HBO Max (PR #NUM)
+## Champions League: the league phase and HBO Max (PR #76)
 
 - Entry `champions-league` (name "Champions League", label "Champions", ge page `…/liga-dos-campeoes/`, cuts after 8 "Oitavas" and after 24 "Playoffs"). ge's current phase in Dec 2026 is `primeira-fase-liga-dos-campeoes-2026-2027`, type "Pontos Corridos", 8 rounds; `fases_navegacao` lists the knockouts after it (`playoffs-oitavas-…`, `oitavas-…`, … `final-…`).
 - `leaguePhase: { slugStart: 'primeira-fase', rounds: 8 }`: `parseTablePage(html, leaguePhase)` finds that phase in `fases_navegacao`; while it is current, the usual checks apply; once ge moves on (Feb 2027) it returns that phase with all its rounds, so the run keeps the league table instead of failing every day. The knockouts need an app release (no format for them).
