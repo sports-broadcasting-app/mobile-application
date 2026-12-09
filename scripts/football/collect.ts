@@ -78,7 +78,7 @@ export async function collectFootballLeague(
   const { slug, name, label, pageUrl, cuts } = league;
   const matchPageFile = (id: string) => `${slug}-jogo-${id}.html`;
   const pageHtml = await io.get(pageUrl, `${slug}-tabela.html`);
-  const page = parseTablePage(pageHtml);
+  const page = parseTablePage(pageHtml, league.leaguePhase);
   const phaseUrl = `${TABLE_URL}/${page.tableId}/fase/${page.phaseSlug}`;
 
   const standingsJson = await io.get(
@@ -187,6 +187,14 @@ export async function collectFootballLeague(
   const matches = rounds
     .map((entry) => entry.match)
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  // Channels that show every game in Brazil, after the ones ge lists.
+  for (const match of matches) {
+    for (const channel of league.allGamesOn?.channels ?? []) {
+      if (!match.channels.includes(channel)) {
+        match.channels = [...match.channels, channel];
+      }
+    }
+  }
   const season =
     page.editionName.match(/\d{4}/)?.[0] ?? String(new Date(now).getFullYear());
 

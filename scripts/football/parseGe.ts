@@ -94,12 +94,27 @@ export function toInstant(localDateTime: string): string | null {
 export const ROUND_ROBIN = 'pontos corridos';
 
 /**
+ * A league phase before knockouts (the Champions League's 36-team table):
+ * the collector reads this phase whatever ge shows as current, as the app
+ * has no knockouts yet.
+ */
+export interface LeaguePhase {
+  /** The start of the phase's ge slug: "primeira-fase". */
+  slugStart: string;
+  rounds: number;
+}
+
+/**
  * The ids the championship page carries for the public table service.
  * Throws when ge's current phase is not round-robin ("Pontos Corridos"):
  * a cup, or a league in its knockout stage (the Série B access playoff),
- * is not collected.
+ * is not collected. With a `leaguePhase`, that phase is read even once ge
+ * has moved on to the knockouts (its rounds are then all played).
  */
-export function parseTablePage(html: string): TablePage {
+export function parseTablePage(
+  html: string,
+  leaguePhase?: LeaguePhase,
+): TablePage {
   const tableId = html.match(/tUUID:\s*"([0-9a-f-]+)"/)?.[1];
   const phaseSlug = html.match(/const fase = \{[^\n]*?"slug":"([^"]+)"/)?.[1];
   const phaseType = html.match(
@@ -109,6 +124,30 @@ export function parseTablePage(html: string): TablePage {
   const rounds = html.match(/"rodada":\{"atual":(\d+),"ultima":(\d+)\}/);
   if (!tableId || !phaseSlug) {
     throw new Error('Championship page changed: table ids not found');
+  }
+  const edition = editionName ? JSON.parse(`"${editionName}"`) : '';
+  if (leaguePhase) {
+    const phases = objectsOf(readJsonAfter(html, '"fases_navegacao":'));
+    const phase = phases.find((p) =>
+      (toText(p.slug) ?? '').startsWith(leaguePhase.slugStart),
+    );
+    const slug = toText(phase?.slug);
+    if (!phase || !slug) {
+      throw new Error(
+        `Championship page changed: no phase "${leaguePhase.slugStart}…"`,
+      );
+    }
+    if (phase.atual !== true) {
+      // ge is on the knockouts: the league phase is over.
+      return {
+        tableId,
+        phaseSlug: slug,
+        phaseType: ROUND_ROBIN,
+        editionName: edition,
+        currentRound: leaguePhase.rounds,
+        lastRound: leaguePhase.rounds,
+      };
+    }
   }
   const format: string = phaseType ? JSON.parse(`"${phaseType}"`) : '';
   if (format.trim().toLowerCase() !== ROUND_ROBIN) {
@@ -123,7 +162,7 @@ export function parseTablePage(html: string): TablePage {
     tableId,
     phaseSlug,
     phaseType: format,
-    editionName: editionName ? JSON.parse(`"${editionName}"`) : '',
+    editionName: edition,
     currentRound: Number(rounds[1]),
     lastRound: Number(rounds[2]),
   };

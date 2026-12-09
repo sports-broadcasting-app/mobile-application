@@ -106,6 +106,39 @@ describe('parseGe', () => {
     );
   });
 
+  it('keeps reading a league phase once ge moves on to the knockouts', () => {
+    const ucl = (current: 'liga' | 'playoffs') => `
+      <script>
+        const contentResource = { tUUID: "18a2ea40-9c94-4098-a183-ca69f79c5548" }
+        const fase = ${
+          current === 'liga'
+            ? '{"slug":"primeira-fase-liga-dos-campeoes-2026-2027","tipo":{"descricao":"Pontos Corridos"}}'
+            : '{"slug":"playoffs-oitavas-liga-dos-campeoes-2026-2027","tipo":{"descricao":"Mata Mata"}}'
+        };
+        const x = {"edicao":{"nome":"Liga dos Campeões 2026/2027"},"rodada":{"atual":${current === 'liga' ? 6 : 1},"ultima":${current === 'liga' ? 8 : 2}},
+          "fases_navegacao":[{"atual":${current === 'liga'},"nome":"Primeira fase","slug":"primeira-fase-liga-dos-campeoes-2026-2027"},
+            {"atual":${current !== 'liga'},"nome":"Playoffs de Oitavas de Final","slug":"playoffs-oitavas-liga-dos-campeoes-2026-2027"}]};
+      </script>`;
+    const phase = { slugStart: 'primeira-fase', rounds: 8 };
+    expect(parseTablePage(ucl('liga'), phase)).toMatchObject({
+      phaseSlug: 'primeira-fase-liga-dos-campeoes-2026-2027',
+      currentRound: 6,
+      lastRound: 8,
+    });
+    // February: ge shows the playoffs, the league phase is still read.
+    expect(parseTablePage(ucl('playoffs'), phase)).toMatchObject({
+      phaseSlug: 'primeira-fase-liga-dos-campeoes-2026-2027',
+      phaseType: 'pontos corridos',
+      currentRound: 8,
+      lastRound: 8,
+    });
+    // Without it, the knockouts are refused as before.
+    expect(() => parseTablePage(ucl('playoffs'))).toThrow(/not round-robin/);
+    expect(() =>
+      parseTablePage(ucl('liga'), { slugStart: 'fase-de-grupos', rounds: 6 }),
+    ).toThrow(/no phase "fase-de-grupos…"/);
+  });
+
   it('refuses a page without the table ids', () => {
     expect(() => parseTablePage('<html></html>')).toThrow(/table ids/);
   });
