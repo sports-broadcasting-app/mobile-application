@@ -8,6 +8,8 @@ const CHANNEL_URLS: [RegExp, string][] = [
   // ESPN streams inside Disney+ in Brazil.
   [/espn|disney/, 'https://www.disneyplus.com/'],
   [/netflix/, 'https://www.netflix.com/'],
+  // TNT and Space stream inside HBO Max in Brazil.
+  [/hbo|tnt|space/, 'https://www.hbomax.com/'],
   // NFL Game Pass is sold through DAZN in Brazil.
   [/game pass|dazn/, 'https://www.dazn.com/'],
   // SporTV, Premiere and TV Globo stream inside Globoplay.

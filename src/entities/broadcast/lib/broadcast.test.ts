@@ -14,6 +14,8 @@ describe('getChannelUrl', () => {
     expect(getChannelUrl('SportyNet')).toContain(
       'youtube.com/@SportyNetBrasil',
     );
+    expect(getChannelUrl('HBO Max')).toContain('hbomax.com');
+    expect(getChannelUrl('TNT')).toContain('hbomax.com');
     expect(getChannelUrl('Record')).toContain('playplus');
   });
 

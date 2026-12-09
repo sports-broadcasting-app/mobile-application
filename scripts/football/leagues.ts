@@ -2,6 +2,7 @@ import type {
   CompetitionSlug,
   StandingsCut,
 } from '../../src/shared/api/snapshot';
+import type { LeaguePhase } from './parseGe.ts';
 
 /**
  * A football league ge covers with its table service, in round-robin format
@@ -24,6 +25,14 @@ export interface FootballLeague {
    * (relegation places), not the yearly qualification spots.
    */
   cuts: StandingsCut[];
+  /** A league phase read even after ge moves on to the knockouts. */
+  leaguePhase?: LeaguePhase;
+  /**
+   * Channels that show every game of the league in Brazil (who holds all
+   * the rights), added to each game after ge's ones, with the article that
+   * says so. Only when it is true for every game.
+   */
+  allGamesOn?: { channels: string[]; source: string };
 }
 
 /** Every football league collected, in display order. */
@@ -63,5 +72,24 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
       'https://ge.globo.com/futebol/futebol-internacional/futebol-italiano/',
     // 20 teams; the last 3 go down.
     cuts: [{ after: 17, label: 'Rebaixamento', below: true }],
+  },
+  {
+    slug: 'champions-league',
+    name: 'Champions League',
+    label: 'Champions',
+    pageUrl:
+      'https://ge.globo.com/futebol/futebol-internacional/liga-dos-campeoes/',
+    // 36 teams: the top 8 go to the round of 16, 9th to 24th to the playoffs.
+    cuts: [
+      { after: 8, label: 'Oitavas' },
+      { after: 24, label: 'Playoffs' },
+    ],
+    leaguePhase: { slugStart: 'primeira-fase', rounds: 8 },
+    allGamesOn: {
+      // TNT Sports holds the rights to 2031; HBO Max streams all 204 games.
+      channels: ['HBO Max'],
+      source:
+        'https://maquinadoesporte.com.br/midia/tnt-sports-transmite-31-jogos-da-champions-league-2026-2027-no-youtube/',
+    },
   },
 ];

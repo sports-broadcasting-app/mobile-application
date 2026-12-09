@@ -143,6 +143,13 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 - Probe on 2026-12-06 against the published file: 79 broadcasts, 18 games got a channel (9 of 10 of La Liga round 15, Man United × Coventry on CazéTV, Juventus × Udinese and Inter × Torino on SportyNet). Getafe × Valencia had only highlights.
 - Tests: `scripts/youtube/match.test.ts`, `scripts/youtube/streams.test.ts` (key never in a URL, warning on API errors).
 
+## Champions League: the league phase and HBO Max (PR #76)
+
+- Entry `champions-league` (name "Champions League", label "Champions", ge page `…/liga-dos-campeoes/`, cuts after 8 "Oitavas" and after 24 "Playoffs"). ge's current phase in Dec 2026 is `primeira-fase-liga-dos-campeoes-2026-2027`, type "Pontos Corridos", 8 rounds; `fases_navegacao` lists the knockouts after it (`playoffs-oitavas-…`, `oitavas-…`, … `final-…`).
+- `leaguePhase: { slugStart: 'primeira-fase', rounds: 8 }`: `parseTablePage(html, leaguePhase)` finds that phase in `fases_navegacao`; while it is current, the usual checks apply; once ge moves on (Feb 2027) it returns that phase with all its rounds, so the run keeps the league table instead of failing every day. The knockouts need an app release (no format for them).
+- `allGamesOn: { channels: ['HBO Max'], source }`: added after ge's channels in `collectFootballLeague`. TNT Sports holds the rights to 2031 and HBO Max streams all 204 games (Máquina do Esporte, 20/07/2026); ge itself lists "HBO Max" only on the games that have a page. TNT/Space (selected games) and SBT (one a round) have no per-game source. The TNT Sports YouTube channel (`UCs-6sCz2LJm1PrWQN4ErsPw`) is NOT in `YOUTUBE_CHANNELS`: it mixes narration-only streams ("NARRAÇÃO AO VIVO") and Youth League games with the same clubs the same day, which the team-and-time match would take for the game.
+- Probe on 2026-12-09: 36 teams, 144 matches (99 finished), standings (Barcelona 15), HBO Max on all 144. Tests: `parseGe.test.ts` ("keeps reading a league phase once ge moves on to the knockouts").
+
 ## Checking your work
 
 ```bash
