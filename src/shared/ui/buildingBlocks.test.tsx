@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import * as Linking from 'expo-linking';
-import { fireEvent, render, screen } from '@/test/utils';
+import { act, fireEvent, render, screen, waitFor } from '@/test/utils';
 import { AppText } from './AppText';
 import { BroadcasterPill } from './BroadcasterPill';
 import { Card } from './Card';
@@ -9,11 +9,12 @@ import { Checkbox } from './Checkbox';
 import { CheckRow } from './CheckRow';
 import { IconButton } from './IconButton';
 import { IconTile } from './IconTile';
-import { SheetFrame } from './SheetFrame';
+import { SheetFrame, SHEET_DISMISS_DRAG, dismissesSheet } from './SheetFrame';
 import { SportToggleRow } from './SportToggleRow';
 import { SwitchRow } from './SwitchRow';
 import { openLink } from '@/shared/lib/links';
 import { openChannel } from '@/entities/broadcast/lib/broadcast';
+import { OPENING_MS } from '@/entities/broadcast/model/useOpening';
 import { lightTheme } from '@/shared/theme/theme';
 import { maxFontScale, typography } from '@/shared/theme/designTokens';
 
@@ -187,6 +188,21 @@ describe('ChannelButtons and links', () => {
     expect(Linking.openURL).toHaveBeenCalledTimes(1);
   });
 
+  it('says where a tapped channel goes until the app opens', () => {
+    jest.useFakeTimers();
+    try {
+      render(<ChannelButtons channels={['SporTV']} />);
+      fireEvent.press(screen.getByText('Assistir no SporTV'));
+      expect(screen.getByText('Abrindo o Globoplay…')).toBeTruthy();
+      expect(screen.getByTestId('channel-SporTV-busy')).toBeTruthy();
+      // The other app never came up: back to the channel's name.
+      act(() => jest.advanceTimersByTime(OPENING_MS));
+      expect(screen.getByText('Assistir no SporTV')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('opens links and ignores a failure', async () => {
     (Linking.openURL as jest.Mock).mockRejectedValueOnce(new Error('no app'));
     expect(() => openLink('https://example.com')).not.toThrow();
@@ -226,5 +242,27 @@ describe('IconButton and SheetFrame', () => {
       screen.getByTestId('sheet-backdrop', { includeHiddenElements: true }),
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('slides out before it leaves the tree', async () => {
+    const { rerender } = render(
+      <SheetFrame visible onClose={jest.fn()} testID="sheet">
+        <AppText>conteúdo</AppText>
+      </SheetFrame>,
+    );
+    rerender(
+      <SheetFrame visible={false} onClose={jest.fn()} testID="sheet">
+        <AppText>conteúdo</AppText>
+      </SheetFrame>,
+    );
+    // Still drawn while it slides down, then gone.
+    expect(screen.getByText('conteúdo')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('conteúdo')).toBeNull());
+  });
+
+  it('closes on a long drag or a flick of the handle, not a nudge', () => {
+    expect(dismissesSheet(SHEET_DISMISS_DRAG + 1, 0)).toBe(true);
+    expect(dismissesSheet(20, 1.5)).toBe(true);
+    expect(dismissesSheet(20, 0.2)).toBe(false);
   });
 });

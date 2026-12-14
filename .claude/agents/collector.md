@@ -167,3 +167,8 @@ Live runs (`node scripts/collect.ts public`) hit ge only; ask before running one
 ## Report back
 
 Files changed, test and type-check results, and what can only be confirmed on the real GitHub Action run (live source shape, fallback warnings, R2 upload).
+
+## Live plan for the live score Worker (2.0, PR pending)
+
+- `scripts/live/plan.ts`: `buildLivePlan(competitions, geTables, now)` writes `live-plan.json` on every run (full and live): games `PLAN_FROM_MS` (12 h) back to `PLAN_TO_MS` (36 h) ahead, `scheduled`/`live`, of football leagues with a ge table and the NFL, with `round` and home/away `{ name, code }`. `collectFootballLeague` takes `onTable(phaseUrl)`; `previousTables` keeps the published plan's ge URLs (only `https://api.globoesporte.globo.com/tabela/…`) for leagues not asked this run. Contract types `PlannedGame`, `LivePlan`, `LiveScore`, `LiveFile` in `src/shared/api/snapshot.ts`. Tests: `scripts/live/plan.test.ts`.
+- Volleyball is left out on purpose (CBV agenda too heavy for the Worker's CPU); adding a sport to the lane means a light JSON source.

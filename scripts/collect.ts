@@ -13,6 +13,7 @@ import {
 } from './fallback.ts';
 import { staleCompetitions } from './freshness.ts';
 import { collectFootballLeague } from './football/collect.ts';
+import { buildLivePlan, LIVE_PLAN_FILE, previousTables } from './live/plan.ts';
 import { FOOTBALL_LEAGUES } from './football/leagues.ts';
 import { fetchText } from './http.ts';
 import { collectMotorSeries } from './motor/collect.ts';
@@ -63,6 +64,9 @@ async function main(): Promise<void> {
         process.env.COLLECT_COMPETITIONS,
       );
   const liveOptions = { live: live !== null };
+  // The ge table of each football league read in this run, for the live
+  // plan; the others keep the published plan's.
+  const geTables: Record<string, string> = {};
   console.log(
     live ? `Live run: ${[...live].join(', ')}` : 'Full run: every competition',
   );
@@ -84,7 +88,12 @@ async function main(): Promise<void> {
           io,
           Date.now(),
           previousOf(league.slug),
-          liveOptions,
+          {
+            ...liveOptions,
+            onTable: (phaseUrl) => {
+              geTables[league.slug] = phaseUrl;
+            },
+          },
         ),
       ],
     })),
@@ -210,6 +219,24 @@ async function main(): Promise<void> {
   await mkdir(outputDir, { recursive: true });
   await writeFile(join(outputDir, SNAPSHOT_FILE), JSON.stringify(snapshot));
   await writeFile(join(outputDir, LEGACY_FILE), JSON.stringify(legacy));
+
+  // The live Worker's list of games (scripts/live/plan.ts); its ge tables
+  // merge the published plan's with this run's.
+  const previousPlan =
+    previousUrl && !io.offline
+      ? await fetchText(
+          previousUrl.replace(SNAPSHOT_FILE, LIVE_PLAN_FILE),
+          {},
+          [],
+        ).catch(() => null)
+      : null;
+  const livePlan = buildLivePlan(
+    competitions,
+    { ...previousTables(previousPlan), ...geTables },
+    Date.now(),
+  );
+  await writeFile(join(outputDir, LIVE_PLAN_FILE), JSON.stringify(livePlan));
+  console.log(`Live plan: ${livePlan.games.length} games`);
 
   // Published anyway (the other sources are fresh); the workflow turns the
   // run red after the upload, so a source stuck on old data is noticed.

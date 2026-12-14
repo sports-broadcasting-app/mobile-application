@@ -32,4 +32,12 @@ describe('Button', () => {
       expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy();
     },
   );
+
+  it('shows a spinner while busy, keeping the label', () => {
+    render(<Button label="Abrindo o Globoplay…" busy testID="watch" />);
+    expect(screen.getByTestId('watch-busy')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Abrindo o Globoplay…' }),
+    ).toBeTruthy();
+  });
 });

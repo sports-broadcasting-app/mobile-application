@@ -1,4 +1,6 @@
 import type {
+  LiveFile,
+  LiveScore,
   Match,
   RaceSession,
   Ranking,
@@ -115,5 +117,34 @@ export function toCompetitionRecord(value: unknown): CompetitionRecord | null {
     ...(isText(value.label) ? { label: value.label } : {}),
     ...(Array.isArray(value.cuts) ? { cuts: value.cuts.filter(isCut) } : {}),
     ...(rankings.length > 0 ? { rankings } : {}),
+  };
+}
+
+const LIVE_STATUSES = new Set(['scheduled', 'live', 'finished']);
+const isScore = (value: unknown): value is number | null =>
+  value === null || (typeof value === 'number' && Number.isInteger(value));
+
+export const isLiveScore = (value: unknown): value is LiveScore =>
+  isObject(value) &&
+  isText(value.competition) &&
+  isText(value.id) &&
+  isText(value.at) &&
+  typeof value.status === 'string' &&
+  LIVE_STATUSES.has(value.status) &&
+  isScore(value.homeScore) &&
+  isScore(value.awayScore);
+
+/**
+ * `live.json` as the app reads it, keeping only well-formed scores (one bad
+ * line never drops the others); null when it is not that file at all.
+ */
+export function toLiveFile(value: unknown): LiveFile | null {
+  if (!isObject(value) || value.version !== 1 || !isText(value.generatedAt)) {
+    return null;
+  }
+  return {
+    version: 1,
+    generatedAt: value.generatedAt,
+    scores: asList(value.scores).filter(isLiveScore),
   };
 }

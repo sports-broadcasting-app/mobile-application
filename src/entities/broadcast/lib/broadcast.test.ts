@@ -1,4 +1,4 @@
-import { getChannelUrl } from './broadcast';
+import { getChannelUrl, openingLabel } from './broadcast';
 
 describe('getChannelUrl', () => {
   it('maps the Superliga channels', () => {
@@ -28,5 +28,18 @@ describe('getChannelUrl', () => {
 
   it('has no link for an unknown channel', () => {
     expect(getChannelUrl('Canal X')).toBeNull();
+  });
+});
+
+describe('openingLabel', () => {
+  it('names the app that opens, with its article', () => {
+    expect(openingLabel('SporTV 2')).toBe('Abrindo o Globoplay…');
+    expect(openingLabel('CazéTV')).toBe('Abrindo o YouTube…');
+    expect(openingLabel('Netflix')).toBe('Abrindo a Netflix…');
+    expect(openingLabel('TNT')).toBe('Abrindo a HBO Max…');
+  });
+
+  it('falls back to the channel name', () => {
+    expect(openingLabel('Canal X')).toBe('Abrindo Canal X…');
   });
 });

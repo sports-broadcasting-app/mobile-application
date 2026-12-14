@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { AppText } from '@/shared/ui/AppText';
@@ -8,6 +8,16 @@ import { matchShareMessage } from '@/features/share/lib/shareText';
 import { MatchTimeline } from './MatchTimeline';
 import { PeriodScoreboard } from './PeriodScoreboard';
 import { TeamCircle } from '@/entities/team/ui/TeamCircle';
+import { useFavorites } from '@/entities/team/model/FavoritesContext';
+import { FavoriteStar } from '@/features/pick-team/ui/FavoriteStar';
+import { EnterMotion } from '@/shared/ui/EnterMotion';
+import { LiveBadge } from '@/shared/ui/LiveBadge';
+import { RollingScore } from '@/entities/match/ui/RollingScore';
+import { GoalCelebration } from '@/entities/match/ui/GoalCelebration';
+import { useScoreChange } from '@/entities/match/model/useScoreChange';
+import { goalLabel } from '@/entities/match/lib/goalLabel';
+import { successFeedback } from '@/shared/lib/haptics';
+import { staggerDelay } from '@/shared/lib/motion';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { useMatch, useTeamsById } from '@/shared/api/queries';
 import { Team } from '@/shared/api/snapshot';
@@ -21,27 +31,53 @@ import {
 import { quarterColumns } from '../lib/periods';
 import { formatRound } from '@/entities/match/lib/roundLabel';
 import { getTeamName } from '@/shared/lib/teamName';
-import { spacing, typography } from '@/shared/theme/designTokens';
+import { radius, spacing, typography } from '@/shared/theme/designTokens';
 
-/** A block of the detail with its centered title. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A block of the detail with its centered title. The blocks come in one
+ * after the other under the score (`order`).
+ */
+function Section({
+  title,
+  order,
+  children,
+}: {
+  title: string;
+  order: number;
+  children: ReactNode;
+}) {
   return (
-    <View style={styles.section}>
+    <EnterMotion delay={staggerDelay(order + 2)} style={styles.section}>
       <AppText variant="labelStrong" style={styles.centered}>
         {title}
       </AppText>
       {children}
-    </View>
+    </EnterMotion>
   );
 }
 
-function TeamColumn({ team }: { team: Team }) {
+function TeamColumn({
+  team,
+  favorite,
+  onFavorite,
+}: {
+  team: Team;
+  favorite: boolean;
+  onFavorite: (active: boolean) => void;
+}) {
+  const name = getTeamName(team.name);
   return (
     <View style={styles.team}>
       <TeamCircle team={team} />
       <AppText variant="bodyStrong" style={styles.centered}>
-        {getTeamName(team.name)}
+        {name}
       </AppText>
+      <FavoriteStar
+        active={favorite}
+        onChange={onFavorite}
+        teamName={name}
+        testID={`favorite-${team.id}`}
+      />
     </View>
   );
 }
@@ -60,6 +96,32 @@ export default function MatchDetailScreen() {
   const { colors } = useTheme();
   const teamsById = useTeamsById();
   const { data: match, isLoading } = useMatch(id);
+  const { favorites, setFavorite, isFavorite } = useFavorites();
+  // A goal while the detail is open: the number rolls and a tag pops; the
+  // user's team scoring also gets confetti and a haptic.
+  const change = useScoreChange(
+    match?.homeScore ?? null,
+    match?.awayScore ?? null,
+  );
+  const label =
+    change && match
+      ? goalLabel(
+          getCompetition(match.competition).sport,
+          change.home + change.away,
+        )
+      : null;
+  const ours =
+    change !== null && match
+      ? (change.home > 0 && isFavorite(match.homeTeamId)) ||
+        (change.away > 0 && isFavorite(match.awayTeamId))
+      : false;
+  useEffect(() => {
+    if (label && ours) successFeedback();
+    // Once per goal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [change?.key]);
+  // The team just made favorite here, for the line under the teams.
+  const [picked, setPicked] = useState<string | null>(null);
 
   const homeTeam = match ? teamsById.get(match.homeTeamId) : undefined;
   const awayTeam = match ? teamsById.get(match.awayTeamId) : undefined;
@@ -79,6 +141,16 @@ export default function MatchDetailScreen() {
   const events = match.events;
   // A live game has no final score yet: the last column is the running total.
   const totalLabel = match.status === 'live' ? 'Total' : 'Final';
+  const competitionName = getCompetition(match.competition).name;
+  const favoriteId = favorites[match.competition];
+  const pickedTeam = [homeTeam, awayTeam].find(
+    (team) => team.id === picked && team.id === favoriteId,
+  );
+  const favor = (team: Team) => (active: boolean) => {
+    setFavorite(match.competition, active ? team.id : null).catch(() => {});
+    setPicked(active ? team.id : null);
+  };
+  let order = 0;
   const scoreboard = {
     homeTeam,
     awayTeam,
@@ -99,31 +171,80 @@ export default function MatchDetailScreen() {
               accessibilityLabel="Compartilhar o jogo"
               testID="share-match"
               message={() =>
-                matchShareMessage(
-                  match,
-                  homeTeam,
-                  awayTeam,
-                  getCompetition(match.competition).name,
-                )
+                matchShareMessage(match, homeTeam, awayTeam, competitionName)
               }
             />
           ),
         }}
       />
 
-      <View style={styles.teams}>
-        <TeamColumn team={homeTeam} />
-        <AppText style={styles.score}>
-          {hasResult ? `${match.homeScore} x ${match.awayScore}` : 'x'}
-        </AppText>
-        <TeamColumn team={awayTeam} />
-      </View>
+      {/* The score block grows into place, the rest follows it in. */}
+      <EnterMotion from={{ y: 8, scale: 0.94 }} style={styles.teams}>
+        <TeamColumn
+          team={homeTeam}
+          favorite={favoriteId === homeTeam.id}
+          onFavorite={favor(homeTeam)}
+        />
+        <View style={styles.middle}>
+          {change && label && (
+            <View style={styles.celebration}>
+              <GoalCelebration
+                key={change.key}
+                label={label}
+                confetti={ours}
+                testID="goal-celebration"
+              />
+            </View>
+          )}
+          <View
+            accessible
+            accessibilityLabel={
+              match.homeScore !== null && match.awayScore !== null
+                ? `${match.homeScore} x ${match.awayScore}`
+                : 'x'
+            }
+            testID="score-line"
+            style={styles.scoreLine}
+          >
+            {match.homeScore !== null && match.awayScore !== null ? (
+              <>
+                <RollingScore value={match.homeScore} style={styles.score} />
+                <AppText style={styles.score}>x</AppText>
+                <RollingScore value={match.awayScore} style={styles.score} />
+              </>
+            ) : (
+              <AppText style={styles.score}>x</AppText>
+            )}
+          </View>
+          {match.status === 'live' && <LiveBadge testID="live-badge" />}
+        </View>
+        <TeamColumn
+          team={awayTeam}
+          favorite={favoriteId === awayTeam.id}
+          onFavorite={favor(awayTeam)}
+        />
+      </EnterMotion>
 
-      <Info>{formatMatchDate(match.startsAt)}</Info>
-      {place.length > 0 && <Info>{place}</Info>}
+      {pickedTeam && (
+        <EnterMotion key={pickedTeam.id} from={{ y: 8, scale: 0.9 }}>
+          <AppText
+            variant="captionStrong"
+            tone="accent"
+            style={[styles.picked, { backgroundColor: colors.primarySoft }]}
+            testID="favorite-picked"
+          >
+            {`${getTeamName(pickedTeam.name)} agora é o seu time no ${competitionName}`}
+          </AppText>
+        </EnterMotion>
+      )}
+
+      <EnterMotion delay={staggerDelay(1)}>
+        <Info>{formatMatchDate(match.startsAt)}</Info>
+        {place.length > 0 && <Info>{place}</Info>}
+      </EnterMotion>
 
       {match.setScores.length > 0 && hasResult && (
-        <Section title="Sets">
+        <Section title="Sets" order={order++}>
           <PeriodScoreboard
             testID="set-scores"
             {...scoreboard}
@@ -139,7 +260,7 @@ export default function MatchDetailScreen() {
       )}
 
       {match.periodScores && hasResult && (
-        <Section title="Placar por quarto">
+        <Section title="Placar por quarto" order={order++}>
           <PeriodScoreboard
             testID="quarter-scores"
             {...scoreboard}
@@ -151,7 +272,7 @@ export default function MatchDetailScreen() {
 
       {events && hasResult && (
         <>
-          <Section title="Placar por tempo">
+          <Section title="Placar por tempo" order={order++}>
             <PeriodScoreboard
               testID="half-scores"
               {...scoreboard}
@@ -164,7 +285,7 @@ export default function MatchDetailScreen() {
               totalLabel={totalLabel}
             />
           </Section>
-          <Section title="Lances">
+          <Section title="Lances" order={order++}>
             {events.length > 0 ? (
               <MatchTimeline
                 events={events}
@@ -181,7 +302,7 @@ export default function MatchDetailScreen() {
       {/* A game that started without a known channel has nothing to show
           here: "a definir" only makes sense before kickoff. */}
       {(match.channels.length > 0 || !hasStarted) && (
-        <Section title="Onde assistir">
+        <Section title="Onde assistir" order={order++}>
           <ChannelButtons channels={match.channels} centered />
         </Section>
       )}
@@ -213,14 +334,40 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.sm,
   },
+  middle: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+    paddingHorizontal: spacing.md,
+  },
+  scoreLine: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
   score: {
     fontSize: typography.size.xxl,
     fontWeight: typography.weight.bold,
-    marginTop: spacing.xl,
-    paddingHorizontal: spacing.md,
+    lineHeight: typography.size.xxl + 6,
+  },
+  celebration: {
+    alignItems: 'center',
+    left: -spacing.xxxl,
+    position: 'absolute',
+    right: -spacing.xxxl,
+    top: -spacing.xl - spacing.sm,
   },
   section: {
     gap: spacing.sm,
     marginTop: spacing.xl,
+  },
+  picked: {
+    alignSelf: 'center',
+    borderRadius: radius.pill,
+    marginBottom: spacing.sm,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    textAlign: 'center',
   },
 });

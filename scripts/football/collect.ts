@@ -66,7 +66,14 @@ export async function collectFootballLeague(
   io: SourceIO,
   now = Date.now(),
   previous?: CompetitionData,
-  { live = false }: { live?: boolean } = {},
+  {
+    live = false,
+    onTable,
+  }: {
+    live?: boolean;
+    /** Gets the ge table phase URL (`…/fase/<slug>`), for the live plan. */
+    onTable?: (phaseUrl: string) => void;
+  } = {},
 ): Promise<CompetitionData> {
   const liveRun = live && previous !== undefined && !io.offline;
   const previousById = new Map(previous?.matches.map((m) => [m.id, m]) ?? []);
@@ -80,6 +87,7 @@ export async function collectFootballLeague(
   const pageHtml = await io.get(pageUrl, `${slug}-tabela.html`);
   const page = parseTablePage(pageHtml, league.leaguePhase);
   const phaseUrl = `${TABLE_URL}/${page.tableId}/fase/${page.phaseSlug}`;
+  onTable?.(phaseUrl);
 
   const standingsJson = await io.get(
     `${phaseUrl}/classificacao/`,

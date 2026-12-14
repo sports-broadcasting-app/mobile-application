@@ -5,6 +5,8 @@ import { AppText } from '@/shared/ui/AppText';
 import { Card } from '@/shared/ui/Card';
 import { ChannelButtons } from '@/entities/broadcast/ui/ChannelButtons';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
+import { EnterMotion } from '@/shared/ui/EnterMotion';
+import { staggerDelay } from '@/shared/lib/motion';
 import { ShareButton } from '@/features/share/ui/ShareButton';
 import { grandPrixShareMessage } from '@/features/share/lib/shareText';
 import { useNotifications } from '@/features/reminders/model/NotificationsContext';
@@ -109,7 +111,9 @@ export default function GrandPrixScreen() {
         }}
       />
 
-      <View style={styles.header}>
+      {/* The weekend opens like a cover: the title grows into place, the
+          next session and the days follow it in. */}
+      <EnterMotion from={{ y: 10, scale: 0.94 }} style={styles.header}>
         <AppText
           accessibilityRole="header"
           variant="screenTitle"
@@ -121,39 +125,41 @@ export default function GrandPrixScreen() {
         <AppText tone="secondary">
           {[first.circuit, formatWeekend(sessions)].filter(Boolean).join(' · ')}
         </AppText>
-      </View>
+      </EnterMotion>
 
       {next && (
-        <View
-          testID="next-session"
-          style={[
-            styles.next,
-            {
-              backgroundColor: colors.primarySoft,
-              borderColor: colors.primary,
-            },
-          ]}
-        >
-          <View style={styles.nextHead}>
-            <AppText tone="accent" style={sectionLabel}>
-              {next.status === 'live' ? 'Ao vivo agora' : 'Próxima sessão'}
-            </AppText>
-            <AppText variant="caption" tone="secondary">
-              {formatDay(new Date(next.startsAt))}
-            </AppText>
+        <EnterMotion delay={staggerDelay(1)}>
+          <View
+            testID="next-session"
+            style={[
+              styles.next,
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.primary,
+              },
+            ]}
+          >
+            <View style={styles.nextHead}>
+              <AppText tone="accent" style={sectionLabel}>
+                {next.status === 'live' ? 'Ao vivo agora' : 'Próxima sessão'}
+              </AppText>
+              <AppText variant="caption" tone="secondary">
+                {formatDay(new Date(next.startsAt))}
+              </AppText>
+            </View>
+            <View style={styles.nextWhat}>
+              <AppText capped style={styles.nextTime}>
+                {formatTime(next.startsAt)}
+              </AppText>
+              <AppText variant="label">{next.name}</AppText>
+            </View>
+            <ChannelButtons channels={next.channels} variant="secondary" />
           </View>
-          <View style={styles.nextWhat}>
-            <AppText capped style={styles.nextTime}>
-              {formatTime(next.startsAt)}
-            </AppText>
-            <AppText variant="label">{next.name}</AppText>
-          </View>
-          <ChannelButtons channels={next.channels} variant="secondary" />
-        </View>
+        </EnterMotion>
       )}
 
-      {groupByDay(sessions).map(({ day, sessions: ofDay }) => (
-        <View key={day}>
+      {groupByDay(sessions).map(({ day, sessions: ofDay }, dayIndex) => (
+        <EnterMotion key={day} delay={staggerDelay(dayIndex + 2)}>
           <SectionHeader title={day} style={styles.dayHeader} />
           <Card style={styles.group}>
             {ofDay.map((session, index) => {
@@ -212,7 +218,7 @@ export default function GrandPrixScreen() {
               );
             })}
           </Card>
-        </View>
+        </EnterMotion>
       ))}
     </ScrollView>
   );

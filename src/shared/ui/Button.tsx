@@ -1,8 +1,17 @@
-import { Pressable, StyleProp, StyleSheet, ViewStyle } from 'react-native';
+import { useRef } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  ViewStyle,
+} from 'react-native';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { useTheme } from '@/shared/theme/ThemeContext';
+import { enterEasing, motion } from '@/shared/lib/motion';
 import {
   iconSize,
   radius,
@@ -10,6 +19,11 @@ import {
   touchTarget,
   typography,
 } from '@/shared/theme/designTokens';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** How far a pressed button sinks. */
+export const PRESSED_SCALE = 0.96;
 
 interface ButtonProps {
   label: string;
@@ -21,21 +35,37 @@ interface ButtonProps {
   variant?: 'primary' | 'secondary' | 'plain';
   icon?: IconName | undefined;
   disabled?: boolean;
+  /** Working on it ("Abrindo o Globoplay…"): a spinner in place of the icon. */
+  busy?: boolean | undefined;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-/** The app's button: one height, radius and press feedback everywhere. */
+/**
+ * The app's button: one height, radius and press feedback everywhere. It
+ * sinks under the finger and springs back, so the tap is felt before what
+ * it does shows.
+ */
 export function Button({
   label,
   onPress,
   variant = 'primary',
   icon,
   disabled = false,
+  busy = false,
   style,
   testID,
 }: ButtonProps) {
   const { colors } = useTheme();
+  const press = useRef(new Animated.Value(0)).current;
+
+  const sink = (toValue: number) =>
+    Animated.timing(press, {
+      toValue,
+      duration: toValue ? motion.micro / 2 : motion.micro,
+      easing: enterEasing,
+      useNativeDriver: true,
+    }).start();
 
   const fill =
     variant === 'primary'
@@ -52,20 +82,43 @@ export function Button({
         : colors.textSecondary;
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, busy }}
       disabled={disabled}
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={() => sink(1)}
+      onPressOut={() => sink(0)}
+      style={[
         styles.button,
         fill,
-        pressed && styles.pressed,
+        {
+          opacity: press.interpolate({
+            inputRange: [0, 1],
+            outputRange: [1, 0.85],
+          }),
+          transform: [
+            {
+              scale: press.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, PRESSED_SCALE],
+              }),
+            },
+          ],
+        },
         style,
       ]}
     >
-      {icon && <Icon name={icon} size={iconSize.md} color={textColor} />}
+      {busy ? (
+        <ActivityIndicator
+          size="small"
+          color={textColor}
+          testID={testID ? `${testID}-busy` : undefined}
+        />
+      ) : (
+        icon && <Icon name={icon} size={iconSize.md} color={textColor} />
+      )}
       <AppText
         style={[
           styles.label,
@@ -75,7 +128,7 @@ export function Button({
       >
         {label}
       </AppText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -89,9 +142,6 @@ const styles = StyleSheet.create({
     minHeight: touchTarget + spacing.xs,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-  },
-  pressed: {
-    opacity: 0.75,
   },
   label: {
     fontSize: typography.size.md,

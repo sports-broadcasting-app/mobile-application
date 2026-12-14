@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSync } from './sync/SyncContext';
+import { useLiveScores } from './live/LiveScoresContext';
+import { withLiveScore, withLiveScores } from './live/liveScores';
 import {
   countTransfers,
   getGrandPrix,
@@ -60,21 +62,38 @@ export function sortForDisplay(
   );
 }
 
+/**
+ * The day's games, with the live scores on top while games are on (the
+ * minute-by-minute file of the live Worker, `LiveScoresProvider`).
+ */
 export function useDayMatches(day: Date) {
   const { dataVersion } = useSync();
+  const live = useLiveScores();
   const { start, end } = getDayBounds(day);
-  return useQuery({
+  const query = useQuery({
     queryKey: ['matches', start, dataVersion],
     queryFn: () => getMatchesBetween(start, end),
   });
+  const data = useMemo(
+    () => query.data && withLiveScores(query.data, live, Date.now()),
+    [query.data, live],
+  );
+  return { ...query, data };
 }
 
+/** One game, with its live score on top while it is on. */
 export function useMatch(id: string) {
   const { dataVersion } = useSync();
-  return useQuery({
+  const live = useLiveScores();
+  const query = useQuery({
     queryKey: ['match', id, dataVersion],
     queryFn: () => getMatch(id),
   });
+  const data = useMemo(
+    () => query.data && withLiveScore(query.data, live, Date.now()),
+    [query.data, live],
+  );
+  return { ...query, data };
 }
 
 export function useTransfers(competition: CompetitionSlug) {

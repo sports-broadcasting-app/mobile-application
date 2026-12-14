@@ -31,6 +31,44 @@ describe('MatchCard', () => {
     expect(screen.getByText('Abrir no GE TV')).toBeTruthy();
   });
 
+  it('says where the channel button goes once tapped', async () => {
+    render(
+      <MatchCard
+        match={scheduledMatch}
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+      />,
+    );
+    fireEvent.press(await screen.findByText('Abrir no GE TV'));
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      'https://www.youtube.com/@getv',
+    );
+    expect(screen.getByText('Abrindo o YouTube…')).toBeTruthy();
+  });
+
+  it('celebrates a goal while the card is on screen', async () => {
+    const live = {
+      ...finishedMatch,
+      competition: 'serie-a',
+      status: 'live' as const,
+      homeScore: 1,
+      awayScore: 0,
+    };
+    const { rerender } = render(
+      <MatchCard match={live} homeTeam={homeTeam} awayTeam={awayTeam} />,
+    );
+    expect(await screen.findByTestId('live-badge')).toBeTruthy();
+    expect(screen.queryByTestId('goal-celebration')).toBeNull();
+    rerender(
+      <MatchCard
+        match={{ ...live, awayScore: 1 }}
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+      />,
+    );
+    expect(await screen.findByText('GOL!')).toBeTruthy();
+  });
+
   it('shows the score of a finished match', async () => {
     render(
       <MatchCard

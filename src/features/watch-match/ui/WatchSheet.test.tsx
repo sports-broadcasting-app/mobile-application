@@ -1,5 +1,5 @@
 import * as Linking from 'expo-linking';
-import { fireEvent, render, screen } from '@/test/utils';
+import { fireEvent, render, screen, waitFor } from '@/test/utils';
 import { WatchSheet } from './WatchSheet';
 import { awayTeam, homeTeam, scheduledMatch } from '@/test/fixtures';
 
@@ -17,7 +17,7 @@ describe('WatchSheet', () => {
     expect(screen.queryByTestId('watch-details')).toBeNull();
   });
 
-  it('offers to open the broadcaster app and closes the sheet', () => {
+  it('offers to open the broadcaster app, says where it goes and closes the sheet', async () => {
     const onClose = jest.fn();
     render(
       <WatchSheet
@@ -33,7 +33,10 @@ describe('WatchSheet', () => {
     expect(Linking.openURL).toHaveBeenCalledWith(
       'https://www.youtube.com/@getv',
     );
-    expect(onClose).toHaveBeenCalled();
+    // The tap is answered at once; the sheet closes a moment later.
+    expect(screen.getByText('Abrindo o YouTube…')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('explains when a channel has no app to open', () => {
@@ -102,5 +105,22 @@ describe('WatchSheet', () => {
     );
     fireEvent.press(screen.getByTestId('watch-share'));
     expect(onShare).toHaveBeenCalledWith(scheduledMatch);
+  });
+
+  it('keeps showing its game while it slides out', () => {
+    const props = {
+      homeTeam,
+      awayTeam,
+      onClose: jest.fn(),
+      onDetails: jest.fn(),
+    };
+    const { rerender } = render(
+      <WatchSheet match={scheduledMatch} {...props} />,
+    );
+    rerender(<WatchSheet match={null} {...props} />);
+    expect(screen.getByText('Abrir GE TV')).toBeTruthy();
+    expect(
+      screen.queryByText('A transmissão deste jogo ainda não foi definida.'),
+    ).toBeNull();
   });
 });

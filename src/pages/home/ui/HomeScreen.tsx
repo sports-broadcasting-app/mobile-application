@@ -21,6 +21,9 @@ import { GrandPrixCard } from './GrandPrixCard';
 import { MatchCard } from './MatchCard';
 import { NewsCard } from '@/features/follow-competitions/ui/NewsCard';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
+import { EnterMotion } from '@/shared/ui/EnterMotion';
+import { SkeletonList } from '@/shared/ui/Skeleton';
+import { staggerDelay } from '@/shared/lib/motion';
 import { ViewToggle } from './ViewToggle';
 import { WatchSheet } from '@/features/watch-match/ui/WatchSheet';
 import { shareMessage } from '@/features/share/api/share';
@@ -76,7 +79,7 @@ export default function HomeScreen() {
     () => scopeOf(filter, followed, followedIn),
     [filter, followed, followedIn],
   );
-  const { sections, isEmpty, isFavoriteMatch } = useHomeDay(
+  const { sections, isEmpty, loading, isFavoriteMatch } = useHomeDay(
     today,
     offset,
     filter,
@@ -226,7 +229,9 @@ export default function HomeScreen() {
         )}
 
         <Animated.View style={listMotion}>
-          {view === 'agenda' ? (
+          {loading && sections.length === 0 ? (
+            <SkeletonList />
+          ) : view === 'agenda' ? (
             <AgendaList
               agenda={agenda}
               teamsById={teamsById}
@@ -236,8 +241,9 @@ export default function HomeScreen() {
               onSession={(session) => openGrandPrix(session.grandPrixId)}
             />
           ) : (
-            sections.map((section) => (
-              <View key={section.key}>
+            // Each section comes in after the one above it.
+            sections.map((section, index) => (
+              <EnterMotion key={section.key} delay={staggerDelay(index)}>
                 {section.title !== '' && (
                   <SectionHeader
                     title={section.title}
@@ -267,7 +273,7 @@ export default function HomeScreen() {
                     onPress={() => openGrandPrix(group.grandPrixId)}
                   />
                 ))}
-              </View>
+              </EnterMotion>
             ))
           )}
           {isEmpty && (

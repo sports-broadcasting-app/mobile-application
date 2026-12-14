@@ -242,3 +242,47 @@ export interface Snapshot {
    */
   series?: CompetitionData[];
 }
+
+/**
+ * A game the live Worker may follow: written by the collector in
+ * `live-plan.json` (the next hours' games of the sources with a live score),
+ * so the Worker never reads the whole snapshot.
+ */
+export interface PlannedGame {
+  competition: CompetitionSlug;
+  sport: Sport;
+  id: string;
+  startsAt: string;
+  status: MatchStatus;
+  /** ge round of a football game: the Worker asks that round. */
+  round: number | null;
+  /** Club names and codes, to find an NFL game at Big Balls. */
+  home: { name: string; code: string };
+  away: { name: string; code: string };
+}
+
+export interface LivePlan {
+  version: 1;
+  generatedAt: string;
+  /** ge table service phase URL per football league (`…/fase/<slug>`). */
+  geTables: Record<CompetitionSlug, string>;
+  games: PlannedGame[];
+}
+
+/** One game's score as the live Worker last read it. */
+export interface LiveScore {
+  competition: CompetitionSlug;
+  id: string;
+  status: 'scheduled' | 'live' | 'finished';
+  homeScore: number | null;
+  awayScore: number | null;
+  /** When the Worker read it: older entries lose to the snapshot. */
+  at: string;
+}
+
+/** `live.json`: the scores of the games on now, rewritten every minute. */
+export interface LiveFile {
+  version: 1;
+  generatedAt: string;
+  scores: LiveScore[];
+}

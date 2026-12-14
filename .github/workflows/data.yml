@@ -118,11 +118,17 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-        run: >-
-          aws s3 cp public/onde-passa.json s3://onde-passa-data/onde-passa.json
-          --endpoint-url "$R2_ENDPOINT"
-          --content-type application/json
-          --cache-control "public, max-age=300"
+        run: |
+          aws s3 cp public/onde-passa.json s3://onde-passa-data/onde-passa.json \
+            --endpoint-url "$R2_ENDPOINT" \
+            --content-type application/json \
+            --cache-control "public, max-age=300"
+          # The next hours' games for the live Worker (onde-passa-live), which
+          # reads it through its R2 binding every minute.
+          aws s3 cp public/live-plan.json s3://onde-passa-data/live-plan.json \
+            --endpoint-url "$R2_ENDPOINT" \
+            --content-type application/json \
+            --cache-control "public, max-age=60"
 
       # The file is out either way. A competition that stopped updating (its
       # source keeps failing and the fallback republishes old data, see

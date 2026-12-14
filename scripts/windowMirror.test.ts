@@ -4,6 +4,7 @@
 // collected all night. This runs both over the same games, every 5 minutes
 // around every edge, for every sport.
 import { decide } from '../infra/cloudflare/data-trigger/worker.js';
+import { inLiveWindow as liveWorkerWindow } from '../infra/cloudflare/live-scores/worker.js';
 import { inLiveWindow, MATCH_LENGTH_MS } from './schedule';
 import type { MatchStatus, Sport } from '../src/shared/api/snapshot';
 
@@ -43,6 +44,22 @@ describe('game window: Worker and collector', () => {
         const startsAt = new Date(start).toISOString();
         const collector = inLiveWindow({ status, startsAt }, sport, NOW);
         if (workerSays(sport, status, startsAt) !== collector) {
+          disagreements.push(
+            `${status} at ${startsAt}: collector ${collector}`,
+          );
+        }
+      }
+    }
+    expect(disagreements).toEqual([]);
+  });
+
+  it.each(SPORTS)('agree with the live score Worker for %s', (sport) => {
+    const disagreements: string[] = [];
+    for (const status of STATUSES) {
+      for (const start of STARTS) {
+        const startsAt = new Date(start).toISOString();
+        const collector = inLiveWindow({ status, startsAt }, sport, NOW);
+        if (liveWorkerWindow({ status, startsAt }, sport, NOW) !== collector) {
           disagreements.push(
             `${status} at ${startsAt}: collector ${collector}`,
           );

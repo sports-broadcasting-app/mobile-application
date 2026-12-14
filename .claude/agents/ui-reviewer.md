@@ -70,6 +70,12 @@ By default review what changed: `git diff main...HEAD -- src/` plus uncommitted 
 
 - `ReminderBell` is the leading icon of the reminders `SwitchRow`: a 34 pt well like the sport rows, outline bell in `textSecondary` when off, filled `primary` with sound marks on `primarySoft` when on (no slash). Its motion runs only on a user flip and respects "Reduce motion". The row's detail stays one short line.
 
+## Motion (2.0)
+
+- Durations and easings come from `motion` / `enterEasing` / `exitEasing` (`shared/lib/motion.ts`); a magic number of ms in a component is a finding. Entrances go through `EnterMotion`; loading lists use `SkeletonList`, not a bare `ActivityIndicator`.
+- Every animation must respect "Reduce motion" (`useReduceMotion`): fade only, no travel or bounce.
+- Taps that leave the app (channels) show where they go ("Abrindo o Globoplay…", `Button busy`); a favorite is made with `FavoriteStar`, not a plain icon.
+
 ## Report
 
 Group findings by severity — **Must fix** (broken in dark mode, unreadable contrast, untappable, inaccessible), **Should fix** (token or building block not used), **Nit**. For each: `file:line`, what is wrong, and the token or component to use. End with a one-line verdict. If nothing is wrong, say so plainly.
