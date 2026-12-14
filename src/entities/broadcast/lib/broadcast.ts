@@ -1,27 +1,80 @@
 import { openLink } from '@/shared/lib/links';
 
+interface ChannelApp {
+  pattern: RegExp;
+  url: string;
+  /** The app that opens, with its article: "o Globoplay", "a Netflix". */
+  app: string;
+}
+
 /** Where each broadcaster's app opens, matched on the channel name. */
-const CHANNEL_URLS: [RegExp, string][] = [
-  [/ge tv/, 'https://www.youtube.com/@getv'],
-  [/caz[eé]/, 'https://www.youtube.com/@CazeTV'],
-  [/sportynet/, 'https://www.youtube.com/@SportyNetBrasil'],
+const CHANNEL_APPS: ChannelApp[] = [
+  { pattern: /ge tv/, url: 'https://www.youtube.com/@getv', app: 'o YouTube' },
+  {
+    pattern: /caz[eé]/,
+    url: 'https://www.youtube.com/@CazeTV',
+    app: 'o YouTube',
+  },
+  {
+    pattern: /sportynet/,
+    url: 'https://www.youtube.com/@SportyNetBrasil',
+    app: 'o YouTube',
+  },
   // ESPN streams inside Disney+ in Brazil.
-  [/espn|disney/, 'https://www.disneyplus.com/'],
-  [/netflix/, 'https://www.netflix.com/'],
+  {
+    pattern: /espn|disney/,
+    url: 'https://www.disneyplus.com/',
+    app: 'o Disney+',
+  },
+  { pattern: /netflix/, url: 'https://www.netflix.com/', app: 'a Netflix' },
   // TNT and Space stream inside HBO Max in Brazil.
-  [/hbo|tnt|space/, 'https://www.hbomax.com/'],
+  {
+    pattern: /hbo|tnt|space/,
+    url: 'https://www.hbomax.com/',
+    app: 'a HBO Max',
+  },
   // NFL Game Pass is sold through DAZN in Brazil.
-  [/game pass|dazn/, 'https://www.dazn.com/'],
+  { pattern: /game pass|dazn/, url: 'https://www.dazn.com/', app: 'o DAZN' },
   // SporTV, Premiere and TV Globo stream inside Globoplay.
-  [/sportv|globo|premiere/, 'https://globoplay.globo.com/'],
-  [/prime video/, 'https://www.primevideo.com/'],
-  [/record|playplus/, 'https://www.playplus.com/'],
-  [/paramount/, 'https://www.paramountplus.com/'],
+  {
+    pattern: /sportv|globo|premiere/,
+    url: 'https://globoplay.globo.com/',
+    app: 'o Globoplay',
+  },
+  {
+    pattern: /prime video/,
+    url: 'https://www.primevideo.com/',
+    app: 'o Prime Video',
+  },
+  {
+    pattern: /record|playplus/,
+    url: 'https://www.playplus.com/',
+    app: 'o Play Plus',
+  },
+  {
+    pattern: /paramount/,
+    url: 'https://www.paramountplus.com/',
+    app: 'o Paramount+',
+  },
 ];
 
-export function getChannelUrl(channel: string): string | null {
+function channelApp(channel: string): ChannelApp | undefined {
   const name = channel.toLowerCase();
-  return CHANNEL_URLS.find(([pattern]) => pattern.test(name))?.[1] ?? null;
+  return CHANNEL_APPS.find(({ pattern }) => pattern.test(name));
+}
+
+export function getChannelUrl(channel: string): string | null {
+  return channelApp(channel)?.url ?? null;
+}
+
+/**
+ * What a channel button says while its app opens: "Abrindo o Globoplay…"
+ * (SporTV), "Abrindo o YouTube…" (CazéTV). The viewer sees where the tap
+ * leads before the other app takes over.
+ */
+export function openingLabel(channel: string): string {
+  const app = channelApp(channel)?.app;
+  return app ? `Abrindo ${app}…` : `Abrindo ${channel}…`;
 }
 
 /** Opens the app or site of a broadcaster; false when it has none. */

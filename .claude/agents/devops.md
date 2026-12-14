@@ -96,3 +96,9 @@ Report: last success, real interval between scheduled runs vs the cron, age of `
 ## Report back
 
 What you checked (commands), what is healthy, what is not with evidence (run ids, timestamps, headers), and the proposed fix with what it needs from the user (approval, a secret, a Cloudflare setting).
+
+## Live score Worker onde-passa-live (2.0, PR pending)
+
+- `infra/cloudflare/live-scores/worker.js`, pasted in the dashboard like the trigger. Bindings: R2 bucket `DATA` → `onde-passa-data`; secret `BIGBALLS_KEY`; Cron `* * * * *`. Reads `live-plan.json` (uploaded by `data.yml`'s R2 step, cache 60 s) through the binding; with no game in its window it returns "no game on" and writes nothing. Otherwise writes `live.json` (cache 15 s), served at https://dados.onde-passa.app/live.json. Log line per run: games on, scores, `ge failed` / `nfl failed`.
+- Free plan budget: ≤ 1,440 runs a day (Workers free: 100k), one small R2 read a minute (Class B), ≤ 1 write a minute only with games on (Class A, free 1M/month), Big Balls every 5 min (≤ ~150 a long NFL Sunday, free 1,000/day). Free Workers allow 10 ms CPU per run: keep sources small JSON.
+- Tests: `worker.test.ts` (fake bucket and fetch), `scripts/windowMirror.test.ts` (window rule vs `scripts/schedule.ts`). Type-checked through JSDoc against the contract.

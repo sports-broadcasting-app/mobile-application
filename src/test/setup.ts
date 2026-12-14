@@ -49,3 +49,10 @@ jest.mock('expo-tracking-transparency', () => ({
     Promise.resolve({ granted: true, status: 'granted' }),
   ),
 }));
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light' },
+  NotificationFeedbackType: { Success: 'success' },
+}));

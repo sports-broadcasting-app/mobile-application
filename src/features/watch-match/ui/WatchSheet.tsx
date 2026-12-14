@@ -1,10 +1,15 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { AppText } from '@/shared/ui/AppText';
 import { Button } from '@/shared/ui/Button';
 import { SheetFrame } from '@/shared/ui/SheetFrame';
 import { Match, Team } from '@/shared/api/snapshot';
 import { openLink } from '@/shared/lib/links';
-import { getChannelUrl } from '@/entities/broadcast/lib/broadcast';
+import {
+  getChannelUrl,
+  openingLabel,
+} from '@/entities/broadcast/lib/broadcast';
+import { useOpening } from '@/entities/broadcast/model/useOpening';
 import { getTeamName } from '@/shared/lib/teamName';
 import { spacing } from '@/shared/theme/designTokens';
 import { SHARE_ICON } from '@/shared/ui/shareIcon';
@@ -20,18 +25,47 @@ interface WatchSheetProps {
 }
 
 /**
+ * How long the sheet stays with "Abrindo o Globoplay…" before it closes:
+ * long enough to read where the tap goes.
+ */
+export const CLOSE_AFTER_OPEN_MS = 900;
+
+/**
  * Bottom sheet shown when a match is tapped: offers to open the app of each
  * broadcaster (via its universal link) or to see the match detail.
  */
 export function WatchSheet({
-  match,
-  homeTeam,
-  awayTeam,
+  match: picked,
+  homeTeam: pickedHome,
+  awayTeam: pickedAway,
   onClose,
   onDetails,
   onShare,
 }: WatchSheetProps) {
-  const visible = match !== null;
+  const visible = picked !== null;
+  // The sheet slides out after it is closed: it keeps showing the game it
+  // was opened for until it is gone, not an empty "no channel" sheet.
+  const last = useRef({
+    match: picked,
+    homeTeam: pickedHome,
+    awayTeam: pickedAway,
+  });
+  if (picked) {
+    last.current = {
+      match: picked,
+      homeTeam: pickedHome,
+      awayTeam: pickedAway,
+    };
+  }
+  const { match, homeTeam, awayTeam } = last.current;
+  const { opening, start } = useOpening();
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (closing.current) clearTimeout(closing.current);
+    },
+    [],
+  );
 
   const channels = (match?.channels ?? []).map((name) => ({
     name,
@@ -52,9 +86,14 @@ export function WatchSheet({
         ? 'Quer abrir o app onde o jogo vai passar?'
         : `Este jogo passa em ${channels.map((c) => c.name).join(' e ')}.`;
 
-  const open = (url: string) => {
-    onClose();
+  const open = (name: string, url: string) => {
+    start(name);
     openLink(url);
+    if (closing.current) clearTimeout(closing.current);
+    closing.current = setTimeout(() => {
+      closing.current = null;
+      onClose();
+    }, CLOSE_AFTER_OPEN_MS);
   };
 
   return (
@@ -73,10 +112,11 @@ export function WatchSheet({
         url ? (
           <Button
             key={name}
-            label={`Abrir ${name}`}
+            label={opening === name ? openingLabel(name) : `Abrir ${name}`}
             icon="open-in-app"
+            busy={opening === name}
             testID={`watch-open-${name}`}
-            onPress={() => open(url)}
+            onPress={() => open(name, url)}
           />
         ) : (
           <Button

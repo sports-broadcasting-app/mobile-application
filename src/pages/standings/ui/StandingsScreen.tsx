@@ -30,7 +30,7 @@ import {
   isCompetitionSlug,
   STANDINGS_TABLE,
 } from '@/shared/config/competitions';
-import { iconSize, spacing } from '@/shared/theme/designTokens';
+import { iconSize, spacing, typography } from '@/shared/theme/designTokens';
 import { useTabBarSpace } from '@/shared/ui/GlassTabBar';
 
 export default function StandingsScreen() {
@@ -61,7 +61,9 @@ export default function StandingsScreen() {
           variant="screenTitle"
           // Screen titles are already large; uncapped they broke mid-word.
           capped
-          numberOfLines={1}
+          // Smaller than other screen titles: "Superliga Masculina" and
+          // "Campeonato Italiano" fit, a longer name takes a second line.
+          numberOfLines={2}
           style={styles.title}
         >
           {name}
@@ -148,6 +150,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+    fontSize: typography.size.xxl,
+    lineHeight: 30,
   },
   content: {
     // Lets the ad banner sit right above the tab bar on a short table.

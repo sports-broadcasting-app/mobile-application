@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Image,
+  Pressable,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -14,7 +16,21 @@ import { useTheme } from '@/shared/theme/ThemeContext';
 import { Match, Team } from '@/shared/api/snapshot';
 import { openLink } from '@/shared/lib/links';
 import { describeMatch } from '@/entities/match/lib/accessibility';
-import { getChannelUrl } from '@/entities/broadcast/lib/broadcast';
+import {
+  getChannelUrl,
+  openingLabel,
+} from '@/entities/broadcast/lib/broadcast';
+import { useOpening } from '@/entities/broadcast/model/useOpening';
+import { enterEasing, motion } from '@/shared/lib/motion';
+import { PRESSED_SCALE } from '@/shared/ui/Button';
+import { LiveBadge } from '@/shared/ui/LiveBadge';
+import { RollingScore } from '@/entities/match/ui/RollingScore';
+import { GoalCelebration } from '@/entities/match/ui/GoalCelebration';
+import { useScoreChange } from '@/entities/match/model/useScoreChange';
+import { goalLabel } from '@/entities/match/lib/goalLabel';
+import { useFavorites } from '@/entities/team/model/FavoritesContext';
+import { successFeedback } from '@/shared/lib/haptics';
+import { useReduceMotion } from '@/shared/lib/useReduceMotion';
 import { formatTime } from '@/shared/lib/date';
 import { formatRound } from '@/entities/match/lib/roundLabel';
 import { getTeamName } from '@/shared/lib/teamName';
@@ -28,7 +44,6 @@ import {
 
 /** More than this becomes noise under the score. */
 const MAX_CHANNEL_BUTTONS = 2;
-const PULSE_MS = 900;
 
 interface MatchCardProps {
   match: Match;
@@ -56,41 +71,89 @@ function TeamColumn({ team }: { team: Team }) {
   );
 }
 
-function LiveBadge() {
-  const { colors } = useTheme();
-  const pulse = useRef(new Animated.Value(1)).current;
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 0.2,
-          duration: PULSE_MS,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: PULSE_MS,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
+/**
+ * The broadcaster's button under the score: sinks under the finger and, once
+ * tapped, says where it goes ("Abrindo o Globoplay…") until the app opens.
+ * Filled while the game is live.
+ */
+function WatchButton({
+  channel,
+  url,
+  primary,
+}: {
+  channel: string;
+  url: string;
+  primary: boolean;
+}) {
+  const { colors } = useTheme();
+  const { opening, start } = useOpening();
+  const press = useRef(new Animated.Value(0)).current;
+  const busy = opening === channel;
+  const textColor = primary ? colors.onPrimary : colors.textPrimary;
+
+  const sink = (toValue: number) =>
+    Animated.timing(press, {
+      toValue,
+      duration: toValue ? motion.micro / 2 : motion.micro,
+      easing: enterEasing,
+      useNativeDriver: true,
+    }).start();
 
   return (
-    <View style={[styles.liveBadge, { backgroundColor: colors.live }]}>
-      <Animated.View
-        style={[
-          styles.liveDot,
-          { backgroundColor: colors.onLive, opacity: pulse },
-        ]}
-      />
-      <AppText tone="onLive" capped style={styles.liveText}>
-        AO VIVO
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityState={{ busy }}
+      testID={`watch-button-${channel}`}
+      onPressIn={() => sink(1)}
+      onPressOut={() => sink(0)}
+      onPress={() => {
+        start(channel);
+        openLink(url);
+      }}
+      style={[
+        styles.watch,
+        primary
+          ? { backgroundColor: colors.primary }
+          : [
+              styles.watchSecondary,
+              {
+                backgroundColor: colors.surfaceAlt,
+                borderColor: colors.border,
+              },
+            ],
+        {
+          transform: [
+            {
+              scale: press.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, PRESSED_SCALE],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator size="small" color={textColor} />
+      ) : (
+        <Image
+          source={screenPlay}
+          style={[
+            styles.watchIcon,
+            { tintColor: primary ? colors.onPrimary : colors.primary },
+          ]}
+        />
+      )}
+      <AppText capped style={[styles.watchText, { color: textColor }]}>
+        {busy
+          ? openingLabel(channel)
+          : primary
+            ? `Assistir no ${channel}`
+            : `Abrir no ${channel}`}
       </AppText>
-    </View>
+    </AnimatedPressable>
   );
 }
 
@@ -108,7 +171,44 @@ export const MatchCard = React.memo(function MatchCard({
 }: MatchCardProps) {
   const { colors } = useTheme();
   const isLive = match.status === 'live';
-  const hasScore = match.homeScore !== null && match.awayScore !== null;
+
+  // A goal (set, touchdown) while the card is on screen: the number rolls,
+  // the card's edge flashes green and a tag pops; the user's team scoring
+  // also gets confetti and a haptic.
+  const { isFavorite } = useFavorites();
+  const reduce = useReduceMotion();
+  const change = useScoreChange(match.homeScore, match.awayScore);
+  const label = change
+    ? goalLabel(
+        getCompetition(match.competition).sport,
+        change.home + change.away,
+      )
+    : null;
+  const ours =
+    change !== null &&
+    ((change.home > 0 && isFavorite(homeTeam.id)) ||
+      (change.away > 0 && isFavorite(awayTeam.id)));
+  const flash = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!change || !label) return;
+    if (ours) successFeedback();
+    flash.setValue(0);
+    Animated.sequence([
+      Animated.timing(flash, {
+        toValue: 1,
+        duration: reduce ? motion.reduced : motion.micro,
+        useNativeDriver: true,
+      }),
+      Animated.timing(flash, {
+        toValue: 0,
+        duration: motion.screen * 2,
+        delay: motion.screen,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    // Runs once per goal (`change.key`).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [change?.key]);
   const channels = match.channels.slice(0, MAX_CHANNEL_BUTTONS);
 
   const metaParts = [
@@ -142,6 +242,11 @@ export const MatchCard = React.memo(function MatchCard({
         },
       ]}
     >
+      {/* The edge flashing green on a goal. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.flash, { borderColor: colors.primary, opacity: flash }]}
+      />
       <View
         accessible
         accessibilityRole={onPress ? 'button' : undefined}
@@ -170,7 +275,7 @@ export const MatchCard = React.memo(function MatchCard({
               testID="favorite-star"
             />
           )}
-          {isLive && <LiveBadge />}
+          {isLive && <LiveBadge testID="live-badge" />}
           {match.status === 'postponed' && (
             <AppText variant="meta" tone="error" capped style={styles.meta}>
               Adiado
@@ -181,10 +286,22 @@ export const MatchCard = React.memo(function MatchCard({
         <View style={styles.scoreRow}>
           <TeamColumn team={homeTeam} />
           <View style={styles.score}>
-            {hasScore && (
-              <AppText capped style={styles.scoreText}>
-                {match.homeScore}
-              </AppText>
+            {change && label && (
+              <View style={styles.celebration}>
+                <GoalCelebration
+                  key={change.key}
+                  label={label}
+                  confetti={ours}
+                  testID="goal-celebration"
+                />
+              </View>
+            )}
+            {match.homeScore !== null && match.awayScore !== null && (
+              <RollingScore
+                value={match.homeScore}
+                style={styles.scoreText}
+                testID="home-score"
+              />
             )}
             <AppText
               capped
@@ -192,10 +309,12 @@ export const MatchCard = React.memo(function MatchCard({
             >
               ×
             </AppText>
-            {hasScore && (
-              <AppText capped style={styles.scoreText}>
-                {match.awayScore}
-              </AppText>
+            {match.homeScore !== null && match.awayScore !== null && (
+              <RollingScore
+                value={match.awayScore}
+                style={styles.scoreText}
+                testID="away-score"
+              />
             )}
           </View>
           <TeamColumn team={awayTeam} />
@@ -234,43 +353,13 @@ export const MatchCard = React.memo(function MatchCard({
             </AppText>
           );
         }
-        const primary = isLive;
         return (
-          <TouchableOpacity
+          <WatchButton
             key={channel}
-            accessibilityRole="button"
-            testID={`watch-button-${channel}`}
-            style={[
-              styles.watch,
-              primary
-                ? { backgroundColor: colors.primary }
-                : [
-                    styles.watchSecondary,
-                    {
-                      backgroundColor: colors.surfaceAlt,
-                      borderColor: colors.border,
-                    },
-                  ],
-            ]}
-            onPress={() => openLink(url)}
-          >
-            <Image
-              source={screenPlay}
-              style={[
-                styles.watchIcon,
-                { tintColor: primary ? colors.onPrimary : colors.primary },
-              ]}
-            />
-            <AppText
-              capped
-              style={[
-                styles.watchText,
-                { color: primary ? colors.onPrimary : colors.textPrimary },
-              ]}
-            >
-              {primary ? `Assistir no ${channel}` : `Abrir no ${channel}`}
-            </AppText>
-          </TouchableOpacity>
+            channel={channel}
+            url={url}
+            primary={isLive}
+          />
         );
       })}
     </TouchableOpacity>
@@ -297,23 +386,21 @@ const styles = StyleSheet.create({
   meta: {
     flex: 1,
   },
-  liveBadge: {
+  flash: {
+    borderRadius: radius.lg + 2,
+    borderWidth: 2,
+    bottom: -1,
+    left: -1,
+    position: 'absolute',
+    right: -1,
+    top: -1,
+  },
+  celebration: {
     alignItems: 'center',
-    borderRadius: radius.sm + 2,
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: spacing.xs,
-  },
-  liveDot: {
-    borderRadius: 4,
-    height: 7,
-    width: 7,
-  },
-  liveText: {
-    fontSize: typography.size.xs + 1,
-    fontWeight: typography.weight.bold,
-    letterSpacing: 0.4,
+    left: -spacing.xxxl,
+    position: 'absolute',
+    right: -spacing.xxxl,
+    top: -spacing.xl - spacing.xs,
   },
   scoreRow: {
     alignItems: 'center',

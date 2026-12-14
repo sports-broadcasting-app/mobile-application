@@ -1,7 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CompetitionSlug, Sport } from '@/shared/api/snapshot';
 import { IconButton } from '@/shared/ui/IconButton';
 import { SegmentedChips } from '@/shared/ui/SegmentedChips';
+import { EnterMotion } from '@/shared/ui/EnterMotion';
+
+/** How far (pt) a new row of chips slides in from. */
+export const CHIP_ROW_SHIFT = 30;
 import type { CompetitionFilter } from '../model/CompetitionContext';
 import { competitionChipRow, openFor } from '../lib/competitionChipRow';
 
@@ -46,31 +50,45 @@ export function CompetitionChips({
     competitionsOf,
   });
 
+  // The first row shows in place; later rows slide in: a sport's
+  // competitions from the right, the sports back from the left.
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+  }, []);
+
   const apply = (next: { value: CompetitionFilter; open: Sport | null }) => {
     if (!allowAll) setManual(next.open);
     if (next.value !== value) onChange(next.value);
   };
 
+  const rowKey = row.split ? `open-${row.sport}` : 'sports';
   return (
-    <SegmentedChips
-      // A new row starts scrolled to its beginning, back chip in view.
-      key={row.split ? `open-${row.sport}` : 'sports'}
-      options={row.options}
-      selected={row.selected}
-      onSelect={(chip) => apply(row.pick(chip))}
-      scrollable
-      leading={
-        row.split && (
-          <IconButton
-            icon="chevron-left"
-            size="chip"
-            accessibilityLabel="Voltar para todos os esportes"
-            testID="chips-back"
-            onPress={() => apply(row.back())}
-          />
-        )
-      }
-      trailing={trailing}
-    />
+    <EnterMotion
+      key={rowKey}
+      animate={shown.current}
+      from={{ x: row.split ? CHIP_ROW_SHIFT : -CHIP_ROW_SHIFT }}
+    >
+      <SegmentedChips
+        // A new row starts scrolled to its beginning, back chip in view.
+        key={rowKey}
+        options={row.options}
+        selected={row.selected}
+        onSelect={(chip) => apply(row.pick(chip))}
+        scrollable
+        leading={
+          row.split && (
+            <IconButton
+              icon="chevron-left"
+              size="chip"
+              accessibilityLabel="Voltar para todos os esportes"
+              testID="chips-back"
+              onPress={() => apply(row.back())}
+            />
+          )
+        }
+        trailing={trailing}
+      />
+    </EnterMotion>
   );
 }

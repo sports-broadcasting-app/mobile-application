@@ -226,3 +226,37 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 - `src/entities/team/lib/nicknames.ts`: `NICKNAMES` (normalized short name → `{ name, article }`: "do Mengão", "da Chape", "dos Reds"), `getNickname(teamName)`, `nicknameTitle(nickname, seed, leadMinutes)` (4 variants, picked by a hash of the match id: the scheduler compares title and body, so a title that changed every run would reschedule the reminder each time). Brasileirão and state-league clubs, plus a few Premier League, La Liga and Italian clubs; only names fans use with pride (owner's review on 2026-12-07: Palmeiras Verdão, Goiás Esmeraldino, Tricolor only for São Paulo, Flu and Imortal for the others, Sport and Avaí both Leão da Ilha).
 - `buildReminders(matches, teamsById, now, favorites)`: football only (`getCompetition(...).sport`), the favorite of the match's competition; then title = nickname line and body = "Home x Away · 16:00 · Onde passa: …". Others keep "Home x Away em 30 min" and the competition in the body. `NotificationsContext` passes its followed favorites.
 - Tests: `nicknames.test.ts`, `reminders.test.ts` ("speaks like the fans…", "keeps the plain title…").
+
+## Motion system for 2.0 (canvas "Motion design", PR pending)
+
+- `src/shared/lib/motion.ts`: `motion` (`micro` 180, `element` 320, `screen` 520, `stagger` 40, `maxStagger` 8, `reduced` 200 ms), `enterEasing` (bezier .22,1,.36,1), `exitEasing` (.55,0,1,.45), `staggerDelay(i)`. New animations take these numbers, never their own.
+- `EnterMotion` (`shared/ui`): the one mount entrance (fade + `from` offset/scale, native driver, fade only with "Reduce motion"). A new entrance is a new key. Used by the Home sections (staggered), the match detail (score block grows in, sections follow), the GP screen (title as a cover, then days), and `CompetitionChips` (a sport's row slides in from the right, the sports back from the left, `CHIP_ROW_SHIFT`; the first row does not move).
+- `SkeletonList` (`shared/ui/Skeleton.tsx`): pulsing placeholder cards, in `SyncGate` (first download, replaced the spinner) and in the Home while the day's queries load (`useHomeDay().loading`). Not on pull-to-refresh: the data stays on screen.
+- `Button`: sinks (`PRESSED_SCALE` 0.96, opacity 0.85) on press in, `busy` shows a spinner. Channel buttons (`ChannelButtons`, `WatchSheet`) say "Abrindo o Globoplay…" (`openingLabel`, app names in `CHANNEL_APPS` of `broadcast.ts`) through `useOpening` (`entities/broadcast/model`): clears when the app comes back to `active` or after `OPENING_MS` 2.5 s. `WatchSheet` closes `CLOSE_AFTER_OPEN_MS` (900 ms) after the tap.
+- `FavoriteStar` (`features/pick-team/ui`): in the match detail under each team; picking it shrinks the star, springs it back filled, opens a ring and 6 sparks, `successFeedback()` haptic; the screen shows "X agora é o seu time no …" (`favorite-picked`). `setFavorite(match.competition, …)`.
+- `SheetFrame`: `animationType="none"`; own spring in (`damping` 22, `stiffness` 240), exit `SHEET_EXIT_MS` with `exitEasing`, stays mounted while it slides out and unmounts on a timer (a native-driven animation's end callback never fires in Jest, and can be cut short in the app). The sheet's `testID` drops as soon as `visible` is false. Dragging the handle zone (`<testID>-handle`) follows the finger; `dismissesSheet(dy, vy)` (80 pt or a flick) closes.
+- Tabs: `TabsLayout` wraps each screen through `TabSlot renderFn` + `defaultTabsSlotRender` in `TabScreenMotion`: comes in `TAB_SHIFT` (24 pt) from the side of the tab picked, fading in; the first tab shown does not move.
+- Stack (`app/_layout.tsx`): `animation: 'ios_from_right'` on both systems (Android gets the iOS parallax push), `fullScreenGestureEnabled` (iOS swipe back from anywhere). Not used: expo-router `Link.AppleZoom` (iOS 18+ only; the owner wants Android and iOS alike).
+- Haptics: `expo-haptics` (native: needs a build), wrapped in `shared/lib/haptics.ts` (`tapFeedback`, `successFeedback`, no-op on web, never throws); mocked in `src/test/setup.ts`.
+- Tests: `motion.test.ts`, `EnterMotion.test.tsx`, `Skeleton.test.tsx`, `FavoriteStar.test.tsx`, `Button.test.tsx` (busy), `buildingBlocks.test.tsx` (opening label, sheet exit, drag rule), `WatchSheet.test.tsx`, `screens.test.tsx` ("makes a team your team with its star").
+
+## Android drawn like iOS (2.0, PR pending)
+
+- The owner wants Android equal to iOS, keeping each system's font (San Francisco cannot ship on Android; Inter on both was declined on 2026-12-14).
+- `ThemedSwitch`: native `Switch` on iOS; `DrawnSwitch` on Android (`SWITCH_SIZE` 51×31, thumb 27, `border` track off, `primary` fill on with native-driven opacity, thumb slides `motion.element * 0.75`). Accessible as `switch` with `checked`; tests press it on Android and use `valueChange` on iOS.
+- `HeaderButton` (`shared/ui`): back and share in stack headers. Android gets a 40 pt round `surface` bubble with `shadows.sm` (iOS 26 adds its glass bubble itself). `ShareButton` uses it. `SHARE_ICON` is `export-variant` on both.
+- `app/_layout.tsx` `useAndroidHeader()`: `headerTitleAlign: 'center'`, `headerBackVisible: false`, `headerLeft` back `HeaderButton` (`header-back`) when `canGoBack`; title 17 pt on both.
+- Classificação title: `screenTitle` at `typography.size.xxl` (24, lineHeight 30), up to 2 lines, so "Superliga Masculina" fits next to "Transferências" on iOS.
+- Left native on purpose: pull-to-refresh spinner, overscroll (iOS bounce, Android stretch), `ActivityIndicator`, status bar.
+
+## Live scores in the app (2.0, PR pending)
+
+- `src/shared/api/live/`: `LiveScoresProvider` (in `app/_layout.tsx` inside `SyncProvider`) polls `LIVE_URL` (`live.json` next to `DATA_URL`) every `LIVE_POLL_MS` (30 s) and on return to the app, only when not in the background and a saved game `followsLive` (football or NFL, `isGameOn`, games from 12 h back); ETag kept in a ref. `fetchLiveScores` reads through `toLiveFile` (guards.ts, drops bad lines). `useDayMatches` and `useMatch` return `{ ...query, data }` with `withLiveScores` / `withLiveScore` on top: status and score only, entries under `LIVE_SCORE_MAX_AGE_MS` (10 min), never over a saved finished game with a score. Widgets still use the saved data.
+- Tests: `liveScores.test.ts`, `LiveScoresContext.test.tsx`.
+
+## Live goal and breathing AO VIVO (2.0, PR pending)
+
+- `shared/ui/LiveBadge.tsx` replaces the badges of `MatchCard` and `GrandPrixCard` and shows under the detail's score while live: native-driven loop of `LIVE_BREATH_MS` (dot opacity, ring scale/opacity), still with "Reduce motion".
+- `entities/match`: `lib/goalLabel.ts`, `model/useScoreChange.ts` (`{ key, home, away }` diffs), `ui/RollingScore.tsx` (old number slides out, new springs in; clears on a timer too), `ui/GoalCelebration.tsx` (tag pops and fades after `GOAL_TAG_MS`, 6 confetti when `confetti`). Mounted with `key={change.key}` in `MatchCard` (absolute over the score, plus the `flash` border overlay) and `MatchDetailScreen` (score line now `RollingScore`s with `accessibilityLabel` "3 x 1", testID `score-line`; tests query by label).
+- Checked on iOS and Android with a temporary fake-goal timer in `LiveScoresProvider` (removed): tag, roll, confetti on the favorite's goal, ring.
+- Tests: `goalLabel.test.ts`, `useScoreChange.test.ts`, `LiveBadge.test.tsx`, `MatchCard.test.tsx` ("celebrates a goal…").

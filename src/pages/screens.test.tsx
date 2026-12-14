@@ -453,7 +453,8 @@ describe('SettingsScreen', () => {
     fireEvent.press(await screen.findByTestId('pick-team-masculina'));
     await screen.findByTestId('team-option-1');
     fireEvent.press(screen.getByLabelText('Fechar'));
-    await waitFor(() => expect(screen.queryByTestId('team-search')).toBeNull());
+    // Closed at once (the sheet then slides out before it unmounts).
+    await waitFor(() => expect(screen.queryByTestId('team-sheet')).toBeNull());
     expect(saveFavorite).not.toHaveBeenCalled();
     expect(deleteFavorite).not.toHaveBeenCalled();
   });
@@ -570,13 +571,24 @@ describe('MatchDetailScreen', () => {
   it('shows the result, sets and channel link', async () => {
     (getMatch as jest.Mock).mockResolvedValue(finishedMatch);
     render(<MatchDetailScreen />);
-    expect(await screen.findByText('3 x 1')).toBeTruthy();
+    expect(await screen.findByLabelText('3 x 1')).toBeTruthy();
     expect(screen.getByTestId('set-scores')).toBeTruthy();
     expect(screen.getByLabelText(/^Sada Cruzeiro, 1º set: 25,/)).toBeTruthy();
     fireEvent.press(screen.getByText('Assistir no SporTV 2'));
     expect(Linking.openURL).toHaveBeenCalledWith(
       expect.stringContaining('globoplay'),
     );
+  });
+
+  it('makes a team "your team" with its star', async () => {
+    (getMatch as jest.Mock).mockResolvedValue(finishedMatch);
+    render(<MatchDetailScreen />);
+    fireEvent.press(await screen.findByTestId('favorite-1'));
+    await waitFor(() =>
+      expect(saveFavorite).toHaveBeenCalledWith(finishedMatch.competition, '1'),
+    );
+    expect(await screen.findByTestId('favorite-picked')).toBeTruthy();
+    expect(screen.getByTestId('favorite-1')).toBeChecked();
   });
 
   it('shows the score by half and the goals and red cards of a football match', async () => {
@@ -618,7 +630,7 @@ describe('MatchDetailScreen', () => {
       ],
     });
     render(<MatchDetailScreen />);
-    expect(await screen.findByText('2 x 1')).toBeTruthy();
+    expect(await screen.findByLabelText('2 x 1')).toBeTruthy();
     expect(
       screen.getByLabelText(
         'Sada Cruzeiro, 1º tempo: 1, 2º tempo: 1, final: 2',
@@ -640,7 +652,7 @@ describe('MatchDetailScreen', () => {
       setScores: [],
     });
     render(<MatchDetailScreen />);
-    expect(await screen.findByText('3 x 1')).toBeTruthy();
+    expect(await screen.findByLabelText('3 x 1')).toBeTruthy();
     expect(screen.queryByTestId('match-timeline')).toBeNull();
     expect(screen.queryByTestId('half-scores')).toBeNull();
   });
@@ -660,7 +672,7 @@ describe('MatchDetailScreen', () => {
       ],
     });
     render(<MatchDetailScreen />);
-    expect(await screen.findByText('97 x 96')).toBeTruthy();
+    expect(await screen.findByLabelText('97 x 96')).toBeTruthy();
     expect(screen.getByTestId('quarter-scores')).toBeTruthy();
     expect(
       screen.getByLabelText(
@@ -696,7 +708,7 @@ describe('MatchDetailScreen', () => {
       channels: [],
     });
     render(<MatchDetailScreen />);
-    expect(await screen.findByText('3 x 1')).toBeTruthy();
+    expect(await screen.findByLabelText('3 x 1')).toBeTruthy();
     expect(screen.queryByText('Onde assistir')).toBeNull();
     expect(screen.queryByText('Transmissão a definir')).toBeNull();
   });

@@ -53,6 +53,10 @@ npx expo prebuild --platform android --clean
 
 What you ran, what you saw (attach the screenshot path), the Android versions it applies to, and whether the fix lives in `app.json`/a plugin (it survives prebuild) or needs a native build.
 
+## Looks like iOS (2.0, PR pending)
+
+- Android draws the iOS switch (`DrawnSwitch` in `ThemedSwitch`), centers the stack header title at 17 pt with a round back `HeaderButton` (`useAndroidHeader` in `app/_layout.tsx`), shares with the box-and-arrow icon, and pushes with `animation: 'ios_from_right'` (parallax). Roboto stays (owner's choice). Check on the Pixel_6a emulator: Configurações switches, a match detail header, back.
+
 ## Widgets (react-native-android-widget, PR pending)
 
 - Config plugin in app.json: `OndePassaHoje` (4×2 target cells, resizable up to 400 dp, `updatePeriodMillis` 30 min) and `OndePassaTime` (2×2); previews `assets/widget-preview/{hoje,time}.png`. Widgets are drawn from JSX by headless JS: `registerWidgetTaskHandler` runs from `index.ts` (`src/app/registerWidgets.android.ts`), so the app's entry is no longer `expo-router/entry` directly.

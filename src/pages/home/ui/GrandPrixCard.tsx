@@ -8,12 +8,12 @@ import { formatTime } from '@/shared/lib/date';
 import { describeSession } from '@/entities/session/lib/sessions';
 import { BroadcasterPill } from '@/shared/ui/BroadcasterPill';
 import { SportIcon } from '@/shared/ui/SportIcon';
+import { LiveBadge } from '@/shared/ui/LiveBadge';
 import {
   iconSize,
   radius,
   spacing,
   touchTarget,
-  typography,
 } from '@/shared/theme/designTokens';
 
 interface GrandPrixCardProps {
@@ -90,13 +90,7 @@ export const GrandPrixCard = React.memo(function GrandPrixCard({
           >
             {session.name}
           </AppText>
-          {session.status === 'live' ? (
-            <View style={[styles.live, { backgroundColor: colors.live }]}>
-              <AppText tone="onLive" capped style={styles.liveText}>
-                AO VIVO
-              </AppText>
-            </View>
-          ) : null}
+          {session.status === 'live' ? <LiveBadge /> : null}
           {session.channels[0] ? (
             <BroadcasterPill name={session.channels[0]} />
           ) : session.status === 'scheduled' ? (
@@ -149,14 +143,5 @@ const styles = StyleSheet.create({
   },
   sessionName: {
     flex: 1,
-  },
-  live: {
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.xs + 2,
-    paddingVertical: 2,
-  },
-  liveText: {
-    fontSize: typography.size.xs,
-    fontWeight: typography.weight.bold,
   },
 });

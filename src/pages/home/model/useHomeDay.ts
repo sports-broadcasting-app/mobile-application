@@ -65,6 +65,8 @@ export function useHomeDay(
     day,
     sections,
     isEmpty: loaded && total === 0,
+    /** The day's games are still being read: the list shows placeholders. */
+    loading: !loaded,
     isFavoriteMatch,
   };
 }
