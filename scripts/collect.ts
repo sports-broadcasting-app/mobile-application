@@ -13,6 +13,11 @@ import {
 } from './fallback.ts';
 import { staleCompetitions } from './freshness.ts';
 import { collectFootballLeague } from './football/collect.ts';
+import {
+  addAgendaScores,
+  LIVE_AGENDA_URL,
+  liveAgendaBody,
+} from './football/geAgenda.ts';
 import { buildLivePlan, LIVE_PLAN_FILE, previousTables } from './live/plan.ts';
 import { FOOTBALL_LEAGUES } from './football/leagues.ts';
 import { fetchText } from './http.ts';
@@ -71,6 +76,17 @@ async function main(): Promise<void> {
     live ? `Live run: ${[...live].join(', ')}` : 'Full run: every competition',
   );
 
+  // The ge agenda answers for every football league at once: one request
+  // per date per run.
+  const agendas = new Map<string, Promise<string | null>>();
+  const fetchAgenda = (date: string, fixture: string) => {
+    const known = agendas.get(date);
+    if (known) return known;
+    const asked = io.post(LIVE_AGENDA_URL, liveAgendaBody(date), fixture);
+    agendas.set(date, asked);
+    return asked;
+  };
+
   const sources: Source[] = [
     {
       name: 'Superliga (CBV)',
@@ -82,8 +98,8 @@ async function main(): Promise<void> {
     ...FOOTBALL_LEAGUES.map((league): Source => ({
       name: `${league.name} (ge)`,
       slugs: [league.slug],
-      collect: async () => [
-        await collectFootballLeague(
+      collect: async () => {
+        const football = await collectFootballLeague(
           league,
           io,
           Date.now(),
@@ -94,8 +110,19 @@ async function main(): Promise<void> {
               geTables[league.slug] = phaseUrl;
             },
           },
-        ),
-      ],
+        );
+        // The round service sends live games with no score; the ge agenda
+        // has the running score of the games ge follows. Offline runs read
+        // football-agenda-YYYY-MM-DD.json when saved.
+        console.log(
+          await addAgendaScores(football, {
+            now: Date.now(),
+            fetchAgenda: (date) =>
+              fetchAgenda(date, `football-agenda-${date}.json`),
+          }),
+        );
+        return [football];
+      },
     })),
     {
       name: 'NFL (ge)',

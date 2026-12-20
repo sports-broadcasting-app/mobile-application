@@ -10,8 +10,10 @@
  * - no game in its window (30 min before kickoff to 30 min after the expected
  *   end, or live): it stops there, nothing fetched or written. So outside
  *   game hours it costs one small read a minute;
- * - football: one request per ge round with a game on (the ge table
- *   service, the JSON the collector already reads), every minute;
+ * - football: the ge agenda (the GraphQL query of ge.globo.com/agenda),
+ *   one request per Brasília date with a game on, every minute. It has the
+ *   running score of the games ge follows play by play; the ge table service
+ *   the collector reads has none until after the final whistle;
  * - NFL: Big Balls, every 5 minutes (free plan: 1,000 requests a day);
  *   in between, the last NFL scores are kept;
  * then writes `live.json` (cache 15 s) to the same bucket. Volleyball stays
@@ -62,8 +64,9 @@ const MATCH_LENGTH_MS = {
 };
 /** A game still "live" this long after its expected end is stuck at the source. */
 const STALE_LIVE_MS = 6 * HOUR_MS;
-/** ge marks a football game started; past this it is over (parseGe.ts). */
-const FOOTBALL_LENGTH_MS = 2.5 * HOUR_MS;
+/** Brasília is UTC-3 all year (no daylight saving since 2019). */
+const BRASILIA_OFFSET_MS = 3 * HOUR_MS;
+const GE_GRAPHQL = 'https://geql.globo.com/graphql';
 /** The same NFL game at Big Balls starts within this of ge's kickoff. */
 const SAME_GAME_MS = 6 * HOUR_MS;
 
@@ -102,42 +105,74 @@ const toScore = (value) =>
     : null;
 
 /**
- * Scores of a ge round (`…/rodada/<n>/jogos/`) by game id, with the
- * collector's status rule (scripts/football/parseGe.ts `toStatus`).
- * @param {string} json
- * @param {Map<string, string>} startsAt planned kickoff by game id
- * @param {number} now
- * @returns {Map<string, Score>}
+ * The query of the ge agenda's football tab for one Brasília date: games on
+ * now and over, by the ge match id. Mirror of scripts/football/geAgenda.ts
+ * `LIVE_AGENDA_QUERY` (worker.test.ts checks they are equal).
  */
-export function parseGeRound(json, startsAt, now) {
-  /** @type {unknown} */
-  const rows = JSON.parse(json);
-  /** @type {Map<string, Score>} */
-  const scores = new Map();
-  if (!Array.isArray(rows)) return scores;
-  for (const raw of rows) {
-    if (typeof raw !== 'object' || raw === null) continue;
-    const id = String(raw.id);
-    const start = startsAt.get(id);
-    if (start === undefined) continue;
-    const started = raw.jogo_ja_comecou === true;
-    const closed = raw.transmissao?.broadcast?.id === 'ENCERRADA';
-    /** @type {Score['status']} */
-    const status =
-      closed || (started && Date.parse(start) + FOOTBALL_LENGTH_MS < now)
-        ? 'finished'
-        : started
-          ? 'live'
-          : 'scheduled';
-    const scored = status !== 'scheduled';
-    scores.set(id, {
-      status,
-      homeScore: scored ? toScore(raw.placar_oficial_mandante) : null,
-      awayScore: scored ? toScore(raw.placar_oficial_visitante) : null,
-    });
+export const LIVE_AGENDA_QUERY = `query GetLiveAgenda($date: Date!) {
+  agenda(filter: { date: $date }) {
+    now: items(filter: { moment: NOW }) { ...game }
+    past: items(filter: { moment: PAST }) { ...game }
   }
+}
+fragment game on MatchEventKind {
+  match {
+    id
+    scoreboard { home away }
+    firstContestant { ... on Team { popularName } }
+    secondContestant { ... on Team { popularName } }
+  }
+}`;
+
+/**
+ * The Brasília date (`YYYY-MM-DD`) of an instant.
+ * @param {string} startsAt
+ */
+export const brasiliaDate = (startsAt) =>
+  new Date(Date.parse(startsAt) - BRASILIA_OFFSET_MS)
+    .toISOString()
+    .slice(0, 10);
+
+/**
+ * The scored games of an agenda answer by match id, with ge's home team to
+ * check the id (mirror of `parseAgendaScores`). Games without both numbers
+ * are left out: ge does not follow them live, or they have not started.
+ * @param {string} json
+ * @returns {Map<string, Score & { home: string }>}
+ */
+export function parseAgenda(json) {
+  /** @type {any} */
+  const body = JSON.parse(json);
+  const agenda = body?.data?.agenda ?? {};
+  /** @type {Map<string, Score & { home: string }>} */
+  const scores = new Map();
+  /**
+   * @param {unknown} items
+   * @param {'live' | 'finished'} status
+   */
+  const read = (items, status) => {
+    for (const item of Array.isArray(items) ? items : []) {
+      const match = item?.match;
+      if (!match || match.id === undefined || match.id === null) continue;
+      const homeScore = toScore(match.scoreboard?.home);
+      const awayScore = toScore(match.scoreboard?.away);
+      const home = String(match.firstContestant?.popularName ?? '').trim();
+      if (homeScore === null || awayScore === null || !home) continue;
+      scores.set(String(match.id), { status, home, homeScore, awayScore });
+    }
+  };
+  read(agenda.now, 'live');
+  read(agenda.past, 'finished');
   return scores;
 }
+
+/** @param {string} name */
+const plain = (name) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
 
 /**
  * Games of a Big Balls `/v1/matches?league=nfl&date=` answer (mirror of
@@ -272,34 +307,47 @@ export async function run(env, now, fetcher) {
     if (old) scores.push(old);
   };
 
-  // Football: one request per ge round with a game on.
-  /** @type {Map<string, PlannedGame[]>} */
-  const rounds = new Map();
-  for (const game of on) {
-    const table = plan.geTables[game.competition];
-    if (game.sport !== 'futebol' || !table || game.round === null) continue;
-    const url = `${table}/rodada/${game.round}/jogos/`;
-    rounds.set(url, [...(rounds.get(url) ?? []), game]);
-  }
-  for (const [url, games] of rounds) {
+  // Football: the ge agenda, one request per Brasília date with a game on.
+  const football = on.filter((game) => game.sport === 'futebol');
+  for (const date of new Set(football.map((g) => brasiliaDate(g.startsAt)))) {
+    const games = football.filter((g) => brasiliaDate(g.startsAt) === date);
     try {
-      const found = parseGeRound(
-        await getText(fetcher, url),
-        new Map(games.map((g) => [g.id, g.startsAt])),
-        now,
-      );
+      const response = await fetcher(GE_GRAPHQL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'onde-passa-live',
+        },
+        body: JSON.stringify({
+          operationName: 'GetLiveAgenda',
+          variables: { date },
+          query: LIVE_AGENDA_QUERY,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok)
+        throw new Error(`ge agenda answered ${response.status}`);
+      const found = parseAgenda(await response.text());
+      let scored = 0;
       for (const game of games) {
         const score = found.get(game.id);
-        if (score) {
-          scores.push({
-            competition: game.competition,
-            id: game.id,
-            ...score,
-            at,
-          });
-        } else keep(game);
+        // The id must point at the same game (ge's home team); without a
+        // score now, the last one stays.
+        if (!score || plain(score.home) !== plain(game.home.name)) {
+          keep(game);
+          continue;
+        }
+        scores.push({
+          competition: game.competition,
+          id: game.id,
+          status: score.status,
+          homeScore: score.homeScore,
+          awayScore: score.awayScore,
+          at,
+        });
+        scored++;
       }
-      log.push(`ge ${games[0]?.competition} ok`);
+      log.push(`ge ${date} ok (${scored} of ${games.length})`);
     } catch (error) {
       games.forEach(keep);
       log.push(`ge failed: ${String(error)}`);

@@ -1,11 +1,14 @@
 // The live score Worker (pasted in the dashboard): plan in, live.json out.
 import {
+  brasiliaDate,
   findNflScore,
+  LIVE_AGENDA_QUERY,
   NFL_EVERY_MINUTES,
+  parseAgenda,
   parseBigBalls,
-  parseGeRound,
   run,
 } from './worker.js';
+import { LIVE_AGENDA_QUERY as COLLECTOR_QUERY } from '../../../scripts/football/geAgenda';
 import type {
   LiveFile,
   LivePlan,
@@ -59,15 +62,27 @@ const plan = (games: PlannedGame[]): LivePlan => ({
   games,
 });
 
-const geRound = JSON.stringify([
-  {
-    id: 101,
-    jogo_ja_comecou: true,
-    placar_oficial_mandante: 2,
-    placar_oficial_visitante: 1,
-    transmissao: { broadcast: { id: 'AO_VIVO' } },
+const agendaGame = (id: number, home: string, score: [unknown, unknown]) => ({
+  match: {
+    id,
+    scoreboard: { home: score[0], away: score[1] },
+    firstContestant: { popularName: home },
+    secondContestant: { popularName: 'Outro' },
   },
-]);
+});
+// The shape geql answered on 2026-12-20 (Al-Nassr 0 x 0 on, Brighton 4 x 0
+// over, Celta x Atlético on but not followed by ge).
+const agenda = JSON.stringify({
+  data: {
+    agenda: {
+      now: [
+        agendaGame(101, 'Flamengo', [2, 1]),
+        agendaGame(7, 'Celta', [null, null]),
+      ],
+      past: [agendaGame(354586, 'Brighton', [4, 0])],
+    },
+  },
+});
 const bigBalls = JSON.stringify({
   data: [
     {
@@ -107,7 +122,7 @@ describe('live score Worker', () => {
       'live-plan.json': plan([football, nfl]),
     });
     const { asked, fn } = fetcher({
-      [`${TABLE}/rodada/38/jogos/`]: geRound,
+      'https://geql.globo.com/graphql': agenda,
       'https://api.bigballsdata.com/': bigBalls,
     });
     await run({ DATA, BIGBALLS_KEY: 'k' }, NOW, fn);
@@ -168,37 +183,37 @@ describe('live score Worker', () => {
     expect(JSON.parse(written['live.json']!).scores).toEqual([old]);
   });
 
-  it('reads ge status like the collector', () => {
-    const starts = new Map([['1', '2026-12-13T16:00:00-03:00']]);
-    const row = (extra: object) =>
-      JSON.stringify([
-        {
-          id: 1,
-          placar_oficial_mandante: 0,
-          placar_oficial_visitante: 0,
-          ...extra,
-        },
-      ]);
-    expect(parseGeRound(row({}), starts, NOW).get('1')).toEqual({
-      status: 'scheduled',
-      homeScore: null,
-      awayScore: null,
+  it('reads the scored games of the ge agenda', () => {
+    const scores = parseAgenda(agenda);
+    expect(scores.get('101')).toEqual({
+      status: 'live',
+      home: 'Flamengo',
+      homeScore: 2,
+      awayScore: 1,
     });
-    expect(
-      parseGeRound(
-        row({ transmissao: { broadcast: { id: 'ENCERRADA' } } }),
-        starts,
-        NOW,
-      ).get('1')?.status,
-    ).toBe('finished');
-    // Started and past its expected length: over.
-    expect(
-      parseGeRound(
-        row({ jogo_ja_comecou: true }),
-        starts,
-        NOW + 3 * 3600_000,
-      ).get('1')?.status,
-    ).toBe('finished');
+    expect(scores.get('354586')?.status).toBe('finished');
+    // ge does not follow it live: no score, no entry.
+    expect(scores.has('7')).toBe(false);
+    expect(parseAgenda('{"errors":[{}],"data":null}').size).toBe(0);
+  });
+
+  it('asks the agenda the same query as the collector', () => {
+    expect(LIVE_AGENDA_QUERY).toBe(COLLECTOR_QUERY);
+    expect(brasiliaDate('2026-12-14T01:30:00Z')).toBe('2026-12-13');
+    expect(brasiliaDate('2026-12-13T22:00:00-03:00')).toBe('2026-12-13');
+  });
+
+  it('skips a game whose id points at other teams', async () => {
+    const { DATA, written } = bucket({
+      'live-plan.json': plan([{ ...football, id: '354586' }]),
+    });
+    const line = await run(
+      { DATA },
+      NOW,
+      fetcher({ 'https://geql.globo.com/graphql': agenda }).fn,
+    );
+    expect(line).toContain('ge 2026-12-13 ok (0 of 1)');
+    expect(JSON.parse(written['live.json']!).scores).toEqual([]);
   });
 
   it('skips Big Balls games without a score and other matchups', () => {
