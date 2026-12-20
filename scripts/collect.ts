@@ -111,8 +111,8 @@ async function main(): Promise<void> {
             },
           },
         );
-        // The round service sends live games with no score; the ge agenda
-        // has the running score of the games ge follows. Offline runs read
+        // The ge agenda: ge's word that a game is over, and the result of
+        // finished games still without one. Offline runs read
         // football-agenda-YYYY-MM-DD.json when saved.
         console.log(
           await addAgendaScores(football, {
