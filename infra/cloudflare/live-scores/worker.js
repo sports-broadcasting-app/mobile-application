@@ -11,9 +11,10 @@
  *   end, or live): it stops there, nothing fetched or written. So outside
  *   game hours it costs one small read a minute;
  * - football: the ge agenda (the GraphQL query of ge.globo.com/agenda),
- *   one request per Brasília date with a game on, every minute. It has the
- *   running score of the games ge follows play by play; the ge table service
- *   the collector reads has none until after the final whistle;
+ *   one request per Brasília date with a game on, every minute (instead of
+ *   one per round of each league). Like the ge table service, it has the
+ *   running score only of the games ge follows play by play, and it says
+ *   when a game is over (`PAST`) instead of a clock rule;
  * - NFL: Big Balls, every 5 minutes (free plan: 1,000 requests a day);
  *   in between, the last NFL scores are kept;
  * then writes `live.json` (cache 15 s) to the same bucket. Volleyball stays

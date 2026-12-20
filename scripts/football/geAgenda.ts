@@ -12,10 +12,11 @@ import { brasiliaDate } from '../broadcasts.ts';
  * Live football scores from the ge agenda: the query ge.globo.com/agenda
  * makes for its football tab, one Brasília date per request, every game of
  * the day on now (`NOW`) or over (`PAST`), by the same match id as the ge
- * table service. Unlike the round service (`placar_oficial_*`, null until
- * some minutes after the final whistle), it carries the running score of the
- * games ge follows play by play (its "tempo real": the Brasileirão, the big
- * games abroad); the others stay null until ge publishes the result.
+ * table service. Like the round service (`placar_oficial_*`), it carries the
+ * running score only of the games ge follows play by play (its "tempo real":
+ * the Brasileirão, the big games abroad); the others stay null until ge
+ * publishes the result. Over the round service: one request for every league
+ * of a date, and ge's own word that a game is over (`PAST`).
  * Mirrored in the live score Worker (infra/cloudflare/live-scores/worker.js).
  */
 export const LIVE_AGENDA_QUERY = `query GetLiveAgenda($date: Date!) {
@@ -94,8 +95,8 @@ function wantsScore(match: Match, now: number): boolean {
 }
 
 /**
- * Puts the agenda's score on the competition's live games (the round service
- * sends them with no score) and on finished games still without one. ge's
+ * Puts the agenda's score on the competition's live games and on finished
+ * games still without one (closed by the clock before ge's result). ge's
  * agenda saying the game is over closes it. Never throws: a failure leaves the
  * games as they were and comes back as the log line.
  */
