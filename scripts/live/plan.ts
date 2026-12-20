@@ -24,6 +24,8 @@ export function buildLivePlan(
   competitions: CompetitionData[],
   geTables: Record<CompetitionSlug, string>,
   now: number,
+  /** football-data.org id by `competition:id` (scripts/footballData). */
+  footballDataIds: Map<string, number> = new Map(),
 ): LivePlan {
   const games: PlannedGame[] = [];
   for (const competition of competitions) {
@@ -38,6 +40,9 @@ export function buildLivePlan(
       const home = teams.get(match.homeTeamId);
       const away = teams.get(match.awayTeamId);
       if (!home || !away) continue;
+      const footballDataId = footballDataIds.get(
+        `${competition.slug}:${match.id}`,
+      );
       games.push({
         competition: competition.slug,
         sport: competition.sport,
@@ -47,6 +52,7 @@ export function buildLivePlan(
         round: match.round,
         home: { name: home.name, code: home.code },
         away: { name: away.name, code: away.code },
+        ...(footballDataId === undefined ? {} : { footballDataId }),
       });
     }
   }
@@ -79,4 +85,37 @@ export function previousTables(json: string | null): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+/**
+ * The football-data.org ids of the published plan's games, for competitions
+ * not collected in this run (a live run asks only those with a game on).
+ */
+export function previousFootballDataIds(
+  json: string | null,
+): Map<string, number> {
+  const ids = new Map<string, number>();
+  if (!json) return ids;
+  try {
+    const value: unknown = JSON.parse(json);
+    if (typeof value !== 'object' || value === null) return ids;
+    const games: unknown = Reflect.get(value, 'games');
+    if (!Array.isArray(games)) return ids;
+    for (const game of games) {
+      if (typeof game !== 'object' || game === null) continue;
+      const id: unknown = Reflect.get(game, 'footballDataId');
+      const slug: unknown = Reflect.get(game, 'competition');
+      const matchId: unknown = Reflect.get(game, 'id');
+      if (
+        typeof id === 'number' &&
+        typeof slug === 'string' &&
+        typeof matchId === 'string'
+      ) {
+        ids.set(`${slug}:${matchId}`, id);
+      }
+    }
+  } catch {
+    return ids;
+  }
+  return ids;
 }

@@ -2,10 +2,12 @@
 import {
   brasiliaDate,
   findNflScore,
+  FOOTBALL_DATA_EVERY_MINUTES,
   LIVE_AGENDA_QUERY,
   NFL_EVERY_MINUTES,
   parseAgenda,
   parseBigBalls,
+  parseFootballData,
   run,
 } from './worker.js';
 import { LIVE_AGENDA_QUERY as COLLECTOR_QUERY } from '../../../scripts/football/geAgenda';
@@ -233,5 +235,75 @@ describe('live score Worker', () => {
     expect(games[0]?.status).toBe('scheduled');
     expect(findNflScore(nfl, games)).toBeNull();
     expect(parseBigBalls('{"error":"quota"}')).toEqual([]);
+  });
+  it('asks football-data.org for the linked games ge left without a score', async () => {
+    // Celta x Atlético: on at ge with no score, 0 x 1 at football-data.org.
+    const celta: PlannedGame = {
+      ...football,
+      competition: 'la-liga',
+      id: '7',
+      home: { name: 'Celta', code: 'CEL' },
+      away: { name: 'Atlético de Madrid', code: 'ATM' },
+      footballDataId: 564794,
+    };
+    const { DATA, written } = bucket({ 'live-plan.json': plan([celta]) });
+    const { asked, fn } = fetcher({
+      'https://geql.globo.com/graphql': agenda,
+      'https://api.football-data.org/v4/matches?ids=564794': JSON.stringify({
+        matches: [
+          {
+            id: 564794,
+            status: 'IN_PLAY',
+            score: { fullTime: { home: 0, away: 1 } },
+          },
+        ],
+      }),
+    });
+    expect(FOOTBALL_DATA_EVERY_MINUTES).toBe(2);
+    const line = await run({ DATA, FOOTBALL_DATA_KEY: 'k' }, NOW, fn);
+    expect(asked).toHaveLength(2);
+    expect(line).toContain('football-data ok (1 of 1)');
+    expect(JSON.parse(written['live.json']!).scores).toEqual([
+      expect.objectContaining({
+        competition: 'la-liga',
+        id: '7',
+        status: 'live',
+        homeScore: 0,
+        awayScore: 1,
+      }),
+    ]);
+
+    // Between its minutes, and without a key, it is not asked.
+    const quiet = fetcher({ 'https://geql.globo.com/graphql': agenda });
+    await run({ DATA, FOOTBALL_DATA_KEY: 'k' }, NOW + 60_000, quiet.fn);
+    await run({ DATA }, NOW, quiet.fn);
+    expect(quiet.asked.every((url) => url.includes('geql'))).toBe(true);
+  });
+
+  it('reads only scored games on or over from football-data.org', () => {
+    const scores = parseFootballData(
+      JSON.stringify({
+        matches: [
+          {
+            id: 1,
+            status: 'PAUSED',
+            score: { fullTime: { home: 0, away: 0 } },
+          },
+          {
+            id: 2,
+            status: 'FINISHED',
+            score: { fullTime: { home: 2, away: 1 } },
+          },
+          {
+            id: 3,
+            status: 'TIMED',
+            score: { fullTime: { home: null, away: null } },
+          },
+        ],
+      }),
+    );
+    expect(scores.get(1)?.status).toBe('live');
+    expect(scores.get(2)?.status).toBe('finished');
+    expect(scores.has(3)).toBe(false);
   });
 });

@@ -1,4 +1,8 @@
-import { buildLivePlan, previousTables } from './plan.ts';
+import {
+  buildLivePlan,
+  previousFootballDataIds,
+  previousTables,
+} from './plan.ts';
 import type { CompetitionData, Match } from '../../src/shared/api/snapshot';
 
 const NOW = Date.parse('2026-12-13T12:00:00Z');
@@ -83,5 +87,36 @@ describe('buildLivePlan', () => {
     ).toEqual({ a: TABLE });
     expect(previousTables('not json')).toEqual({});
     expect(previousTables(null)).toEqual({});
+  });
+
+  it('carries the football-data.org id of linked games', () => {
+    const plan = buildLivePlan(
+      [
+        league('serie-a', 'futebol', [
+          match('soon', '2026-12-13T19:00:00Z', 'scheduled'),
+          match('other', '2026-12-13T20:00:00Z', 'scheduled'),
+        ]),
+      ],
+      { 'serie-a': TABLE },
+      NOW,
+      new Map([['serie-a:soon', 501]]),
+    );
+    expect(plan.games[0]?.footballDataId).toBe(501);
+    expect(plan.games[1]).not.toHaveProperty('footballDataId');
+  });
+
+  it('reads the football-data.org ids of the published plan', () => {
+    expect(
+      previousFootballDataIds(
+        JSON.stringify({
+          games: [
+            { competition: 'serie-a', id: '9', footballDataId: 501 },
+            { competition: 'serie-a', id: '10' },
+          ],
+        }),
+      ),
+    ).toEqual(new Map([['serie-a:9', 501]]));
+    expect(previousFootballDataIds('not json').size).toBe(0);
+    expect(previousFootballDataIds(null).size).toBe(0);
   });
 });
