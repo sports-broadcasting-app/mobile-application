@@ -15,6 +15,9 @@
  *   one per round of each league). Like the ge table service, it has the
  *   running score only of the games ge follows play by play, and it says
  *   when a game is over (`PAST`) instead of a clock rule;
+ * - football ge has no score for (games it does not follow live):
+ *   football-data.org by the ids the collector found (`footballDataId`),
+ *   every 2 minutes (free plan: 10 requests a minute);
  * - NFL: Big Balls, every 5 minutes (free plan: 1,000 requests a day);
  *   in between, the last NFL scores are kept;
  * then writes `live.json` (cache 15 s) to the same bucket. Volleyball stays
@@ -25,7 +28,8 @@
  * Setup (dashboard): Workers & Pages → Create → Worker "onde-passa-live" →
  * Edit code → paste this file → Deploy. Settings → Bindings → R2 bucket,
  * variable name DATA, bucket onde-passa-data. Settings → Variables and
- * Secrets → secret BIGBALLS_KEY (the same key as the GitHub secret).
+ * Secrets → secrets BIGBALLS_KEY and FOOTBALL_DATA_KEY (the same keys as
+ * the GitHub secrets).
  * Settings → Trigger Events → Cron Trigger "* * * * *".
  */
 
@@ -42,7 +46,7 @@
  * @typedef {{ start: number, status: LiveScore['status'], home: TeamKey, away: TeamKey, homeScore: number | null, awayScore: number | null }} ExternalGame
  * @typedef {{ text(): Promise<string> }} StoredObject
  * @typedef {{ get(key: string): Promise<StoredObject | null>, put(key: string, value: string, options: { httpMetadata: { contentType: string, cacheControl: string } }): Promise<unknown> }} Bucket
- * @typedef {{ DATA: Bucket, BIGBALLS_KEY?: string }} Env
+ * @typedef {{ DATA: Bucket, BIGBALLS_KEY?: string, FOOTBALL_DATA_KEY?: string }} Env
  * @typedef {(url: string, init?: RequestInit) => Promise<Response>} Fetch
  */
 
@@ -50,6 +54,8 @@ const PLAN_KEY = 'live-plan.json';
 const LIVE_KEY = 'live.json';
 /** Big Balls is asked on minutes divisible by this (free plan quota). */
 export const NFL_EVERY_MINUTES = 5;
+/** football-data.org is asked on minutes divisible by this. */
+export const FOOTBALL_DATA_EVERY_MINUTES = 2;
 const REQUEST_TIMEOUT_MS = 8000;
 
 const MINUTE_MS = 60 * 1000;
@@ -164,6 +170,48 @@ export function parseAgenda(json) {
   };
   read(agenda.now, 'live');
   read(agenda.past, 'finished');
+  return scores;
+}
+
+const FOOTBALL_DATA_LIVE = [
+  'IN_PLAY',
+  'PAUSED',
+  'EXTRA_TIME',
+  'PENALTY_SHOOTOUT',
+];
+const FOOTBALL_DATA_OVER = ['FINISHED', 'AWARDED'];
+
+/**
+ * Scored games of a football-data.org `/v4/matches?ids=` answer by its id
+ * (mirror of scripts/footballData/scores.ts `parseFootballData`, only what
+ * the live file needs).
+ * @param {string} json
+ * @returns {Map<number, Score>}
+ */
+export function parseFootballData(json) {
+  /** @type {any} */
+  const body = JSON.parse(json);
+  /** @type {Map<number, Score>} */
+  const scores = new Map();
+  for (const raw of Array.isArray(body?.matches) ? body.matches : []) {
+    const homeScore = toScore(raw?.score?.fullTime?.home);
+    const awayScore = toScore(raw?.score?.fullTime?.away);
+    const live = FOOTBALL_DATA_LIVE.includes(raw?.status);
+    const over = FOOTBALL_DATA_OVER.includes(raw?.status);
+    if (
+      typeof raw?.id !== 'number' ||
+      homeScore === null ||
+      awayScore === null
+    ) {
+      continue;
+    }
+    if (!live && !over) continue;
+    scores.set(raw.id, {
+      status: live ? 'live' : 'finished',
+      homeScore,
+      awayScore,
+    });
+  }
   return scores;
 }
 
@@ -310,6 +358,8 @@ export async function run(env, now, fetcher) {
 
   // Football: the ge agenda, one request per Brasília date with a game on.
   const football = on.filter((game) => game.sport === 'futebol');
+  /** Football games ge gave no score for this minute. @type {PlannedGame[]} */
+  const unscored = [];
   for (const date of new Set(football.map((g) => brasiliaDate(g.startsAt)))) {
     const games = football.filter((g) => brasiliaDate(g.startsAt) === date);
     try {
@@ -332,10 +382,9 @@ export async function run(env, now, fetcher) {
       let scored = 0;
       for (const game of games) {
         const score = found.get(game.id);
-        // The id must point at the same game (ge's home team); without a
-        // score now, the last one stays.
+        // The id must point at the same game (ge's home team).
         if (!score || plain(score.home) !== plain(game.home.name)) {
-          keep(game);
+          unscored.push(game);
           continue;
         }
         scores.push({
@@ -350,9 +399,51 @@ export async function run(env, now, fetcher) {
       }
       log.push(`ge ${date} ok (${scored} of ${games.length})`);
     } catch (error) {
-      games.forEach(keep);
+      unscored.push(...games);
       log.push(`ge failed: ${String(error)}`);
     }
+  }
+
+  // The rest from football-data.org every FOOTBALL_DATA_EVERY_MINUTES, by
+  // the ids the collector linked; the last scores in between.
+  const linked = unscored.filter((g) => g.footballDataId !== undefined);
+  const footballDataMinute =
+    Math.floor(now / MINUTE_MS) % FOOTBALL_DATA_EVERY_MINUTES === 0 &&
+    Boolean(env.FOOTBALL_DATA_KEY);
+  if (linked.length > 0 && footballDataMinute) {
+    try {
+      const found = parseFootballData(
+        await getText(
+          fetcher,
+          `https://api.football-data.org/v4/matches?ids=${linked.map((g) => g.footballDataId).join(',')}`,
+          { 'X-Auth-Token': env.FOOTBALL_DATA_KEY ?? '' },
+        ),
+      );
+      let scored = 0;
+      for (const game of unscored) {
+        const score =
+          game.footballDataId === undefined
+            ? undefined
+            : found.get(game.footballDataId);
+        if (!score) {
+          keep(game);
+          continue;
+        }
+        scores.push({
+          competition: game.competition,
+          id: game.id,
+          ...score,
+          at,
+        });
+        scored++;
+      }
+      log.push(`football-data ok (${scored} of ${linked.length})`);
+    } catch (error) {
+      unscored.forEach(keep);
+      log.push(`football-data failed: ${String(error)}`);
+    }
+  } else {
+    unscored.forEach(keep);
   }
 
   // NFL: Big Balls every NFL_EVERY_MINUTES; the last scores in between.

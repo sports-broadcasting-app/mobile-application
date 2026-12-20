@@ -18,7 +18,18 @@ import {
   LIVE_AGENDA_URL,
   liveAgendaBody,
 } from './football/geAgenda.ts';
-import { buildLivePlan, LIVE_PLAN_FILE, previousTables } from './live/plan.ts';
+import {
+  addFootballDataScores,
+  footballDataUrl,
+  parseFootballData,
+  type FootballDataGame,
+} from './footballData/scores.ts';
+import {
+  buildLivePlan,
+  LIVE_PLAN_FILE,
+  previousFootballDataIds,
+  previousTables,
+} from './live/plan.ts';
 import { FOOTBALL_LEAGUES } from './football/leagues.ts';
 import { fetchText } from './http.ts';
 import { collectMotorSeries } from './motor/collect.ts';
@@ -87,6 +98,35 @@ async function main(): Promise<void> {
     return asked;
   };
 
+  // football-data.org: every game of its leagues around now, one request a
+  // run shared by the football sources (free plan: 10 a minute). No key
+  // (offline runs too) or an error leaves ge's scores alone.
+  const footballDataKey = io.offline
+    ? undefined
+    : process.env.FOOTBALL_DATA_KEY;
+  let footballData: Promise<FootballDataGame[]> | null = null;
+  const withFootballData = async (
+    apply: (games: FootballDataGame[]) => string,
+  ): Promise<string> => {
+    if (!footballDataKey) return 'football-data.org: no key, skipped';
+    footballData ??= fetchText(
+      footballDataUrl(
+        FOOTBALL_LEAGUES.flatMap((l) =>
+          l.footballDataCode ? [l.footballDataCode] : [],
+        ),
+        Date.now(),
+      ),
+      { headers: { 'X-Auth-Token': footballDataKey } },
+    ).then(parseFootballData);
+    try {
+      return apply(await footballData);
+    } catch (error) {
+      return `::warning::football-data.org skipped (${String(error)})`;
+    }
+  };
+  // ge match → football-data.org game, for the live plan.
+  const footballDataIds = new Map<string, number>();
+
   const sources: Source[] = [
     {
       name: 'Superliga (CBV)',
@@ -121,6 +161,20 @@ async function main(): Promise<void> {
               fetchAgenda(date, `football-agenda-${date}.json`),
           }),
         );
+        // What ge left without a score, from football-data.org.
+        if (league.footballDataCode) {
+          console.log(
+            await withFootballData((games) =>
+              addFootballDataScores(
+                football,
+                league.footballDataCode ?? '',
+                games,
+                Date.now(),
+                footballDataIds,
+              ),
+            ),
+          );
+        }
         return [football];
       },
     })),
@@ -261,6 +315,7 @@ async function main(): Promise<void> {
     competitions,
     { ...previousTables(previousPlan), ...geTables },
     Date.now(),
+    new Map([...previousFootballDataIds(previousPlan), ...footballDataIds]),
   );
   await writeFile(join(outputDir, LIVE_PLAN_FILE), JSON.stringify(livePlan));
   console.log(`Live plan: ${livePlan.games.length} games`);

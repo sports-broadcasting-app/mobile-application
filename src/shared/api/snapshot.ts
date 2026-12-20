@@ -259,6 +259,11 @@ export interface PlannedGame {
   /** Club names and codes, to find an NFL game at Big Balls. */
   home: { name: string; code: string };
   away: { name: string; code: string };
+  /**
+   * The game's id at football-data.org, found by the collector (league,
+   * kickoff and clubs): the Worker asks for it when ge has no live score.
+   */
+  footballDataId?: number;
 }
 
 export interface LivePlan {

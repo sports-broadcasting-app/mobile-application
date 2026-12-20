@@ -33,12 +33,19 @@ export interface FootballLeague {
    * says so. Only when it is true for every game.
    */
   allGamesOn?: { channels: string[]; source: string };
+  /**
+   * The league at football-data.org (lookup table "competition codes"),
+   * the score of games ge does not follow live. Its free plan has 12
+   * leagues; one without a code just has ge's scores.
+   */
+  footballDataCode?: string;
 }
 
 /** Every football league collected, in display order. */
 export const FOOTBALL_LEAGUES: FootballLeague[] = [
   {
     slug: 'serie-a',
+    footballDataCode: 'BSA',
     name: 'Brasileirão Série A',
     label: 'Brasileirão',
     pageUrl: 'https://ge.globo.com/futebol/brasileirao-serie-a/',
@@ -47,6 +54,7 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
   },
   {
     slug: 'premier-league',
+    footballDataCode: 'PL',
     name: 'Premier League',
     label: 'Premier League',
     pageUrl:
@@ -56,6 +64,7 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
   },
   {
     slug: 'la-liga',
+    footballDataCode: 'PD',
     name: 'La Liga',
     label: 'La Liga',
     pageUrl:
@@ -66,6 +75,7 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
   {
     // Not "serie-a": that slug is the Brasileirão's.
     slug: 'italiano',
+    footballDataCode: 'SA',
     name: 'Campeonato Italiano',
     label: 'Italiano',
     pageUrl:
@@ -75,6 +85,7 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
   },
   {
     slug: 'champions-league',
+    footballDataCode: 'CL',
     name: 'Champions League',
     label: 'Champions',
     pageUrl:

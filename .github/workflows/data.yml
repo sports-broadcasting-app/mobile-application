@@ -74,6 +74,9 @@ jobs:
           # NFL live and quarter scores (Big Balls Sports Data, free plan: one
           # sport, 1,000 requests a day; at most two dates per run).
           BIGBALLS_KEY: ${{ secrets.BIGBALLS_KEY }}
+          # Football scores ge leaves out (football-data.org, free plan: 10
+          # requests a minute; one per run). Missing key: ge's scores only.
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       # The artifact service drops the connection now and then ("Failed to
       # FinalizeArtifact: ECONNRESET"); one more try after a pause.
