@@ -2357,17 +2357,17 @@
   dependencies:
     "@sinonjs/commons" "^3.0.1"
 
-"@tanstack/query-core@5.108.4":
-  version "5.108.4"
-  resolved "https://registry.yarnpkg.com/@tanstack/query-core/-/query-core-5.108.4.tgz#c1fcda6970a99b90b5a12598dd30e4f42bd0f440"
-  integrity sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==
+"@tanstack/query-core@5.108.8":
+  version "5.108.8"
+  resolved "https://registry.yarnpkg.com/@tanstack/query-core/-/query-core-5.108.8.tgz#9d1cd62c35a9ff1f63acbc3ce5c6913ce73b5ed4"
+  integrity sha512-oApytzRNEEVTo+dA+a0vWyhFyQ5ohCo/4en6mSbm6pAdfB1jt2UAlIndfQXdaIyiup9RC8c5kd7UoRzQqQWUkQ==
 
-"@tanstack/react-query@^5.108.4":
-  version "5.108.4"
-  resolved "https://registry.yarnpkg.com/@tanstack/react-query/-/react-query-5.108.4.tgz#345d86ef70f229cd47e725591ad3300dc134b10a"
-  integrity sha512-GlTa94kfEKTVsbzXe58rFA3GZ0ZE7N1aFtbZAfOS3XxMv8YNn4C+8rsz40LorHLazdm5PsqCroWaYAR+ZkMXMQ==
+"@tanstack/react-query@^5.108.8":
+  version "5.108.8"
+  resolved "https://registry.yarnpkg.com/@tanstack/react-query/-/react-query-5.108.8.tgz#f18e1b3e52869202ecee391ae81fb3ef2b3471c5"
+  integrity sha512-SR6awJE2mGumbo3n2qRa77YNYkMAczyeuDPuHPhnXGZNb5V48zEz2w2i9Lk9vXFwqNU6IAuOnkSGC8ytft5erg==
   dependencies:
-    "@tanstack/query-core" "5.108.4"
+    "@tanstack/query-core" "5.108.8"
 
 "@testing-library/jest-native@^5.4.3":
   version "5.4.3"
@@ -7290,10 +7290,10 @@ react-is@^19.1.0, react-is@^19.3.0:
   resolved "https://registry.yarnpkg.com/react-is/-/react-is-19.3.1.tgz#81f7f7e431fc9b5bd9781b0a9f19997f08dee51b"
   integrity sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==
 
-react-native-android-widget@^0.26.0:
-  version "0.26.0"
-  resolved "https://registry.yarnpkg.com/react-native-android-widget/-/react-native-android-widget-0.26.0.tgz#e8e0ff505b38fec87b995dc57b5d9fb6b0ca9e6e"
-  integrity sha512-yRRj140jGbhrhuHnahMmLplWJV2BAJCOVpZu5gHHVufJUfD3qyBAosgrmea8VUNfExUquYSBMfCmin1ZVZ3H2Q==
+react-native-android-widget@^0.26.1:
+  version "0.26.1"
+  resolved "https://registry.yarnpkg.com/react-native-android-widget/-/react-native-android-widget-0.26.1.tgz#d8cc2a92b7e8bfe9f9d856859ba8bafcd4c204e5"
+  integrity sha512-4YbqquoYcpnYmO9wEtiY7N/WXdZHhHij/8sx913hbExfDSiunn+DHl03m2RznX6+OgbzdirG3K/ve9pGsn4Mew==
 
 react-native-drawer-layout@^4.2.12:
   version "4.2.12"
@@ -7303,10 +7303,10 @@ react-native-drawer-layout@^4.2.12:
     color "^4.2.3"
     use-latest-callback "^0.2.4"
 
-react-native-google-mobile-ads@^17.5.0:
-  version "17.5.0"
-  resolved "https://registry.yarnpkg.com/react-native-google-mobile-ads/-/react-native-google-mobile-ads-17.5.0.tgz#78dbea933014b0b711d7408d831504fe87ec923d"
-  integrity sha512-Jk/pbbdAA7Ax0ZpgQKh5MrzAEUhtPLkW+6akuxb0TrZjB7TUUDLkkwMHiuQOV+eqCVXi+o3mr6pW4f2MeYKQ5g==
+react-native-google-mobile-ads@^17.6.1:
+  version "17.6.1"
+  resolved "https://registry.yarnpkg.com/react-native-google-mobile-ads/-/react-native-google-mobile-ads-17.6.1.tgz#9794c9bd03b85f6dd6bf13628d9baea5fe24b60c"
+  integrity sha512-5PcTIwxq59K4VL62O9T2Q9odkG+9uNyi8VXB4YxM/3Xp00/lozfN8eCPeZHzmWW3/yxahHdA1WjeuQ9wa4Hitw==
   dependencies:
     "@iabtcf/core" "^1.5.6"
     use-deep-compare-effect "^1.8.1"
