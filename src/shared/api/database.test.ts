@@ -86,9 +86,16 @@ describe('database', () => {
         name: women!.name,
         label: 'Superliga F',
         cuts: [{ after: 8, label: 'Playoffs' }],
+        season: '2026/27',
       },
-      { slug: 'masculina', sport: 'volei', name: men!.name },
-      { slug: 'motogp', sport: 'automobilismo', name: 'MotoGP', rankings },
+      { slug: 'masculina', sport: 'volei', name: men!.name, season: '2026/27' },
+      {
+        slug: 'motogp',
+        sport: 'automobilismo',
+        name: 'MotoGP',
+        rankings,
+        season: '2026',
+      },
     ]);
     expect(await getRankings('motogp')).toEqual(rankings);
     expect(await getRankings('masculina')).toEqual([]);

@@ -5,6 +5,7 @@ import SettingsScreen from '@/pages/settings/ui/SettingsScreen';
 import HomeScreen from '@/pages/home/ui/HomeScreen';
 import MatchDetailScreen from '@/pages/match/ui/MatchDetailScreen';
 import StandingsScreen from '@/pages/standings/ui/StandingsScreen';
+import { setCompetitionCatalog } from '@/shared/config/competitions';
 import TransfersScreen from '@/pages/transfers/ui/TransfersScreen';
 import { useSync } from '@/shared/api/sync/SyncContext';
 import {
@@ -340,6 +341,23 @@ describe('StandingsScreen', () => {
     const legend = screen.getByTestId('standings-legend');
     expect(legend).toHaveTextContent(/PTS pontos/);
     expect(legend).toHaveTextContent(/SETS saldo de sets/);
+  });
+
+  it('says which season the table is', async () => {
+    (getStandings as jest.Mock).mockResolvedValue([]);
+    setCompetitionCatalog([
+      {
+        slug: 'masculina',
+        sport: 'volei',
+        name: 'Superliga Masculina',
+        season: '2026/27',
+      },
+    ]);
+    render(<StandingsScreen />);
+    expect(await screen.findByTestId('standings-season')).toHaveTextContent(
+      'Temporada 2026/27',
+    );
+    setCompetitionCatalog([]);
   });
 
   it('switches to the football columns for the Brasileirão', async () => {

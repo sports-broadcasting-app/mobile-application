@@ -6,6 +6,7 @@ import {
   brasiliaDate,
   type BroadcastFile,
 } from './broadcasts';
+import { FOOTBALL_LEAGUES } from './football/leagues';
 import { NBA } from './nba/collect';
 import type { CompetitionData, Match } from '../src/shared/api/snapshot';
 
@@ -131,6 +132,12 @@ describe('addAllGamesChannels', () => {
   it('leaves a league without one as it is', () => {
     const matches = [game];
     expect(addAllGamesChannels(matches, undefined)).toBe(matches);
+  });
+
+  it('puts every Premier League game on Disney+, with its article', () => {
+    const premier = FOOTBALL_LEAGUES.find((l) => l.slug === 'premier-league');
+    expect(premier?.allGamesOn?.channels).toEqual(['Disney+']);
+    expect(premier?.allGamesOn?.source).toMatch(/^https:\/\//);
   });
 
   it('puts every NBA game on League Pass, with the article that says so', () => {

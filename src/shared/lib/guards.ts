@@ -95,6 +95,8 @@ export interface CompetitionRecord {
   label?: string | undefined;
   cuts?: StandingsCut[] | undefined;
   rankings?: Ranking[] | undefined;
+  /** "2027", "2026/27": saved from 2.1 on, missing in older rows. */
+  season?: string | undefined;
 }
 
 /** A saved competition record, its optional parts read leniently. */
@@ -117,6 +119,7 @@ export function toCompetitionRecord(value: unknown): CompetitionRecord | null {
     ...(isText(value.label) ? { label: value.label } : {}),
     ...(Array.isArray(value.cuts) ? { cuts: value.cuts.filter(isCut) } : {}),
     ...(rankings.length > 0 ? { rankings } : {}),
+    ...(isText(value.season) ? { season: value.season } : {}),
   };
 }
 

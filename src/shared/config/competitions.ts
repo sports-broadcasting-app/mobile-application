@@ -17,6 +17,8 @@ export interface CompetitionInfo {
   label: string;
   /** Lines across the standings (playoffs, relegation), inside each group. */
   cuts: StandingsCut[];
+  /** The season the file has ("2027", "2026/27"); none before it is read. */
+  season?: string | undefined;
 }
 
 /**
@@ -130,6 +132,7 @@ export interface CatalogEntry {
   name: string;
   label?: string | undefined;
   cuts?: StandingsCut[] | undefined;
+  season?: string | undefined;
 }
 
 /**
@@ -147,6 +150,10 @@ export function isShowable<T extends CatalogEntry>(
     entry.name.trim() !== ''
   );
 }
+
+/** The entry's season, when the file gives one. */
+const seasonOf = ({ season }: CatalogEntry) =>
+  season?.trim() ? { season: season.trim() } : {};
 
 /**
  * The competitions to show: the built-in ones in their order, with what the
@@ -166,6 +173,7 @@ export function toCatalog(entries: CatalogEntry[]): CompetitionInfo[] {
       name: entry.name,
       label: entry.label?.trim() || base.label,
       cuts: entry.cuts ?? base.cuts,
+      ...seasonOf(entry),
     };
   };
   const builtIn = new Set(BUILT_IN_COMPETITIONS.map((info) => info.slug));
@@ -177,6 +185,7 @@ export function toCatalog(entries: CatalogEntry[]): CompetitionInfo[] {
       name: entry.name,
       label: entry.label?.trim() || entry.name,
       cuts: entry.cuts ?? [],
+      ...seasonOf(entry),
     }));
   return [...BUILT_IN_COMPETITIONS.map(merge), ...added];
 }

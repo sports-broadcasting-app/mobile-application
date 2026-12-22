@@ -62,6 +62,13 @@ export const FOOTBALL_LEAGUES: FootballLeague[] = [
       'https://ge.globo.com/futebol/futebol-internacional/futebol-ingles/',
     // 20 teams; the last 3 go down.
     cuts: [{ after: 17, label: 'Rebaixamento', below: true }],
+    allGamesOn: {
+      // Disney holds the rights to 2030/31; ge lists ESPN/Disney+ only on
+      // the games with a page, CazéTV (one a round) comes from YouTube.
+      channels: ['Disney+'],
+      source:
+        'https://www.diariodepernambuco.com.br/esportes-dp/internacional/2026/08/11721857-onde-assistir-a-premier-league-2026-27-veja-a-divisao-de-transmissoes.html',
+    },
   },
   {
     slug: 'la-liga',
