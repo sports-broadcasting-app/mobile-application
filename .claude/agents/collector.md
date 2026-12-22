@@ -37,6 +37,13 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 - Log lines: "`<League>: n rounds asked, m kept`" (football and multisport), with "(full refresh)" on a full pass. Daily full run, mid-season: NBA ~14 asked; a European league asks the rounds not settled yet (~20 of 38 mid-season). A full pass asks every round (football 38, NFL 18, NBA 120+).
 - `fullRefreshAt` is an optional field of `CompetitionData` (`src/shared/api/snapshot.ts`); the app ignores it.
 
+## NBA League Pass on every NBA game (PR #85)
+
+- ge's GraphQL lists only ESPN/Disney+ and Prime Video: on 2026-12-22, 457 of 476 scheduled NBA games had no channel. In Brazil every game streams on NBA League Pass (DGABC, 20/10/2026: "a todos os jogos da temporada 2026–27"); the press's daily lists (Revista Oeste, 17, 18 and 20/12) name it on every game and matched ge's Prime Video games one for one.
+- `MultisportLeague.allGamesOn` (type `AllGamesOn`, `scripts/broadcasts.ts`), set on `NBA` (`scripts/nba/collect.ts`): `addAllGamesChannels(matches, allGamesOn)` appends the channels after ge's without repeating one and returns new games (reused games are the published file's own objects). `collectFootballLeague` uses the same helper for HBO Max on the Champions League.
+- nba.com's own page (https://www.nba.com/news/nba-league-pass-no-brasil) never says "every game", hence the DGABC source. Prime Video has six play-in games billed "exclusive" in Brazil: before the play-in in April, check that League Pass shows them.
+- Tests: the `addAllGamesChannels` block in `scripts/broadcasts.test.ts`.
+
 ## Requests per site, sources at the same time (PR #85)
 
 - `scripts/http.ts`: `fetchText` runs each request in its host's turn (`inTurn`, `hostTurns`): one request at a time per host, `REQUEST_INTERVAL_MS` (2 s) after the previous answer (or failure), retries inside the turn. Different hosts run at the same time. Before, the 2 s pause was global and the 2026-12-22 full run took 13.7 min for ~360 requests.

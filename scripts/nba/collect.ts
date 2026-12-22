@@ -16,6 +16,13 @@ export const NBA: MultisportLeague = {
   // ge numbers every game day as a round; fans know the phase instead.
   roundLabel: (phase) => phase.name,
   knockoutRounds: 7,
+  allGamesOn: {
+    // ge lists only ESPN/Disney+ and Prime Video (~300 of 1,230 games);
+    // the league's own pass streams every game in Brazil.
+    channels: ['NBA League Pass'],
+    source:
+      'https://www.dgabc.com.br/Noticia/4353843/nba-tip-off-2026-onde-assistir-e-o-que-acompanhar-na-abertura-da-temporada',
+  },
 };
 
 /**

@@ -2,6 +2,7 @@ import type {
   CompetitionSlug,
   StandingsCut,
 } from '../../src/shared/api/snapshot';
+import type { AllGamesOn } from '../broadcasts.ts';
 import type { LeaguePhase } from './parseGe.ts';
 
 /**
@@ -32,7 +33,7 @@ export interface FootballLeague {
    * the rights), added to each game after ge's ones, with the article that
    * says so. Only when it is true for every game.
    */
-  allGamesOn?: { channels: string[]; source: string };
+  allGamesOn?: AllGamesOn;
   /**
    * The league at football-data.org (lookup table "competition codes"),
    * the score of games ge does not follow live. Its free plan has 12

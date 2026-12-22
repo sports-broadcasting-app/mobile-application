@@ -2,6 +2,7 @@ import type {
   CompetitionData,
   MatchEvent,
 } from '../../src/shared/api/snapshot';
+import { addAllGamesChannels } from '../broadcasts.ts';
 import type { SourceIO } from '../source.ts';
 import {
   isSettled,
@@ -215,17 +216,13 @@ export async function collectFootballLeague(
     `${label}: ${eventPages} match pages read for events, ${keptEvents} kept`,
   );
 
-  const matches = rounds
-    .map((entry) => entry.match)
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   // Channels that show every game in Brazil, after the ones ge lists.
-  for (const match of matches) {
-    for (const channel of league.allGamesOn?.channels ?? []) {
-      if (!match.channels.includes(channel)) {
-        match.channels = [...match.channels, channel];
-      }
-    }
-  }
+  const matches = addAllGamesChannels(
+    rounds
+      .map((entry) => entry.match)
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+    league.allGamesOn,
+  );
   const season =
     page.editionName.match(/\d{4}/)?.[0] ?? String(new Date(now).getFullYear());
 

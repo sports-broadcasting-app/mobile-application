@@ -4,6 +4,7 @@ import type {
   Match,
   Sport,
 } from '../../src/shared/api/snapshot';
+import { addAllGamesChannels, type AllGamesOn } from '../broadcasts.ts';
 import type { SourceIO } from '../source.ts';
 import { isSettled, needsFullRefresh, refreshMark } from '../refresh.ts';
 import { anyInLiveWindow } from '../schedule.ts';
@@ -32,6 +33,8 @@ export interface MultisportLeague {
    * or with an error end the phase.
    */
   knockoutRounds: number;
+  /** Channels that show every game in Brazil, after the ones ge lists. */
+  allGamesOn?: AllGamesOn;
 }
 
 /** The service the standings page itself queries for each round. */
@@ -175,9 +178,14 @@ export async function collectMultisport(
   // A fetched game wins over a kept one: it may have moved to another round.
   const byId = new Map([...reused, ...fetched]);
   // Exhibitions (All-Star, Pro Bowl) bring teams outside the table.
-  const matches = [...byId.values()]
-    .filter((m) => knownTeams.has(m.homeTeamId) && knownTeams.has(m.awayTeamId))
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const matches = addAllGamesChannels(
+    [...byId.values()]
+      .filter(
+        (m) => knownTeams.has(m.homeTeamId) && knownTeams.has(m.awayTeamId),
+      )
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+    league.allGamesOn,
+  );
   console.log(
     `${league.name}: ${asked} rounds asked, ${kept} kept${full ? ' (full refresh)' : ''}`,
   );

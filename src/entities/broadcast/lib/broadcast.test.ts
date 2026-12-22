@@ -26,6 +26,12 @@ describe('getChannelUrl', () => {
     expect(getChannelUrl('NFL Game Pass')).toContain('dazn.com');
   });
 
+  it('maps the NBA channels', () => {
+    expect(getChannelUrl('NBA League Pass')).toBe(
+      'https://www.nba.com/league-pass',
+    );
+  });
+
   it('has no link for an unknown channel', () => {
     expect(getChannelUrl('Canal X')).toBeNull();
   });
@@ -37,6 +43,7 @@ describe('openingLabel', () => {
     expect(openingLabel('CazéTV')).toBe('Abrindo o YouTube…');
     expect(openingLabel('Netflix')).toBe('Abrindo a Netflix…');
     expect(openingLabel('TNT')).toBe('Abrindo a HBO Max…');
+    expect(openingLabel('NBA League Pass')).toBe('Abrindo o NBA League Pass…');
   });
 
   it('falls back to the channel name', () => {
