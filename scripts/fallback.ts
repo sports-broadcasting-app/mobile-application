@@ -114,12 +114,12 @@ export async function loadPrevious(url: string): Promise<Snapshot | null> {
     if (!isSnapshot(snapshot)) {
       throw new Error('the published file is not a version 2 snapshot');
     }
-    // Series are published apart (see toPublished) but are competitions
-    // like the others inside the collector.
-    const { series = [], ...rest } = snapshot;
+    // Series and competitions with phases are published apart (see
+    // toPublished) but are competitions like the others inside the collector.
+    const { series = [], phased = [], ...rest } = snapshot;
     return {
       ...rest,
-      competitions: [...snapshot.competitions, ...series],
+      competitions: [...snapshot.competitions, ...phased, ...series],
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -131,18 +131,22 @@ export async function loadPrevious(url: string): Promise<Snapshot | null> {
 /**
  * The file as published: competitions without teams (Formula 1) go to
  * `series`, since builds before 1.5 reject the whole file when an entry of
- * `competitions` has no teams.
+ * `competitions` has no teams; competitions with phases (cups, state
+ * championships) go to `phased`, which builds before 2.2 ignore:
+ * they would follow them by sport and mix every phase in one table.
  */
 export function toPublished(
   generatedAt: string,
   all: CompetitionData[],
 ): Snapshot {
-  const competitions = all.filter((c) => !c.sessions);
+  const competitions = all.filter((c) => !c.sessions && !c.phases);
+  const phased = all.filter((c) => !c.sessions && c.phases);
   const series = all.filter((c) => c.sessions);
   return {
     version: 2,
     generatedAt,
     competitions,
     ...(series.length > 0 ? { series } : {}),
+    ...(phased.length > 0 ? { phased } : {}),
   };
 }

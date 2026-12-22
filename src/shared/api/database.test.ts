@@ -1,6 +1,9 @@
 import {
   countTransfers,
   deleteFavorite,
+  getCompetitionMatches,
+  getCompetitionStarts,
+  getPhases,
   getCompetitionRecords,
   getRankings,
   getFavorites,
@@ -18,8 +21,10 @@ import {
   saveSnapshot,
 } from './database';
 import {
+  buildCupCompetition,
   buildF1Series,
   buildSnapshot,
+  footballCompetition,
   finishedMatch,
   homeTeam,
   raceSessions,
@@ -297,5 +302,66 @@ describe('database', () => {
     expect(f1?.lastStartMs).toBe(
       Math.max(...raceSessions.map((session) => Date.parse(session.startsAt))),
     );
+  });
+
+  describe('competitions with phases', () => {
+    beforeEach(async () => {
+      const snapshot = buildSnapshot([scheduledMatch]);
+      await saveSnapshot(
+        {
+          ...snapshot,
+          competitions: [
+            ...snapshot.competitions,
+            footballCompetition,
+            buildCupCompetition(),
+          ],
+        },
+        { syncedAt: 4000, key: 'k4000', etag: null },
+      );
+    });
+
+    it('keeps a club in every competition it plays', async () => {
+      // Flamengo (262) is in the Brasileirão and in the Carioca.
+      expect((await getTeams('serie-a')).map((team) => team.id)).toContain(
+        '262',
+      );
+      expect((await getTeams('carioca')).map((team) => team.id)).toContain(
+        '262',
+      );
+      const all = (await getTeams()).filter((team) => team.id === '262');
+      expect(all).toHaveLength(1);
+    });
+
+    it('keeps the phases, the offer and every table row', async () => {
+      const phases = await getPhases('carioca');
+      expect(phases.map((phase) => phase.slug)).toEqual([
+        'taca-guanabara',
+        'final',
+      ]);
+      expect(phases[1]?.ties?.[0]?.matchIds).toEqual(['901', '902']);
+      expect(phases[0]?.cuts).toEqual([{ after: 2, label: 'Semifinal' }]);
+      expect(await getPhases('serie-a')).toEqual([]);
+      const record = (await getCompetitionRecords()).find(
+        (entry) => entry.slug === 'carioca',
+      );
+      expect(record?.offer).toBe('Estaduais');
+      expect(await getStandings('carioca')).toHaveLength(8);
+    });
+
+    it('lists a competition games and when it starts', async () => {
+      expect(
+        (await getCompetitionMatches('carioca')).map((match) => match.id),
+      ).toEqual(['800', '901', '902']);
+      const starts = await getCompetitionStarts(
+        ['carioca', 'serie-a'],
+        Date.parse('2027-03-10T00:00:00-03:00'),
+      );
+      expect(starts.carioca).toEqual({
+        first: Date.parse('2027-01-14T21:30:00-03:00'),
+        next: Date.parse('2027-03-14T16:00:00-03:00'),
+      });
+      expect(starts['serie-a']?.next).toBeNull();
+      expect(await getCompetitionStarts([], 0)).toEqual({});
+    });
   });
 });

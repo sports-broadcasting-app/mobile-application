@@ -11,7 +11,7 @@
  *   the expected end, or while a game is live, up to 6 h after its expected
  *   end), about every 10 minutes, only
  *   for the competitions with a game in the window (Formula 1 sessions, in
- *   `series`, count as games);
+ *   `series`, count as games; cups and state championships are in `phased`);
  * - nothing otherwise.
  * The window rule mirrors scripts/schedule.ts; keep both in sync.
  *
@@ -28,7 +28,7 @@
  * @typedef {Pick<import('../../../src/shared/api/snapshot').Match, 'status' | 'startsAt'>} Scheduled
  * @typedef {Scheduled & { homeScore: number | null }} Game
  * @typedef {{ slug: string, sport: Sport, matches?: Game[], sessions?: Scheduled[] }} Entry
- * @typedef {{ generatedAt: string, competitions: Entry[], series?: Entry[] }} PublishedFile
+ * @typedef {{ generatedAt: string, competitions: Entry[], series?: Entry[], phased?: Entry[] }} PublishedFile
  * @typedef {{ mode: 'full' | 'live', competitions: string }} Decision
  * @typedef {{ GITHUB_TOKEN: string }} Env
  */
@@ -113,8 +113,13 @@ export function decide(snapshot, now) {
   const age = now - Date.parse(snapshot.generatedAt);
   if (!(age < MISSED_MORNING_MS)) return { mode: 'full', competitions: '' };
 
-  // Formula 1 is published in `series`, with sessions instead of matches.
-  const all = [...snapshot.competitions, ...(snapshot.series ?? [])];
+  // Formula 1 is published in `series`, with sessions instead of matches;
+  // cups and state championships in `phased`.
+  const all = [
+    ...snapshot.competitions,
+    ...(snapshot.phased ?? []),
+    ...(snapshot.series ?? []),
+  ];
   const live = all
     .filter(
       (c) =>

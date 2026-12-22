@@ -2,18 +2,23 @@ import { toPublished } from './fallback';
 import { toLegacySnapshot } from './legacy';
 import { assertOldBuildsRead, OLD_BUILDS } from './oldBuilds';
 import {
+  buildCupCompetition,
   buildF1Series,
   buildSnapshot,
   finishedMatch,
   footballCompetition,
 } from '../src/test/fixtures';
 
-/** What a run publishes: every competition, with Formula 1 in `series`. */
+/**
+ * What a run publishes: every competition, with Formula 1 in `series` and
+ * the cups in `phased`.
+ */
 function published() {
   const { competitions } = buildSnapshot([finishedMatch]);
   return toPublished('2026-11-26T12:00:00.000Z', [
     ...competitions,
     footballCompetition,
+    buildCupCompetition(),
     buildF1Series(),
   ]);
 }

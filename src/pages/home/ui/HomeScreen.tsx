@@ -20,6 +20,7 @@ import { useDayTransition } from '../model/useDayTransition';
 import { GrandPrixCard } from './GrandPrixCard';
 import { MatchCard } from './MatchCard';
 import { NewsCard } from '@/features/follow-competitions/ui/NewsCard';
+import { OfferCard } from '@/features/follow-competitions/ui/OfferCard';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { EnterMotion } from '@/shared/ui/EnterMotion';
 import { SkeletonList } from '@/shared/ui/Skeleton';
@@ -36,7 +37,11 @@ import { useTheme } from '@/shared/theme/ThemeContext';
 import { useHomeDay } from '../model/useHomeDay';
 import { useHomeView } from '../model/useHomeView';
 import { buildAgenda } from '../lib/agenda';
-import { useNextSessions, useTeamsById } from '@/shared/api/queries';
+import {
+  useCompetitionStarts,
+  useNextSessions,
+  useTeamsById,
+} from '@/shared/api/queries';
 import { Match } from '@/shared/api/snapshot';
 import { getCompetition } from '@/shared/config/competitions';
 import {
@@ -66,7 +71,7 @@ export default function HomeScreen() {
   const { lastSyncAt, refreshing, refreshFailed, refresh } = useSync();
   const teamsById = useTeamsById();
   const [offset, setOffset] = useState(0);
-  const { setFilter, news, answerNews } = useCompetition();
+  const { setFilter, news, answerNews, offers, answerOffer } = useCompetition();
   // Only competitions in season: a finished one leaves until the next.
   const { filter, followed, followedSports, followedIn } =
     useSeasonCompetitions();
@@ -116,9 +121,15 @@ export default function HomeScreen() {
   );
 
   const [newCompetition] = news;
+  const [offer] = offers;
   // From the start of today: a stable query key all day long.
+  const todayStart = getDayBounds(today).start;
+  const { data: offerStarts } = useCompetitionStarts(
+    offer?.competitions ?? [],
+    todayStart,
+  );
   const { data: newSessions } = useNextSessions(
-    getDayBounds(today).start,
+    todayStart,
     newCompetition ? [newCompetition] : [],
     Boolean(newCompetition),
     12,
@@ -225,6 +236,16 @@ export default function HomeScreen() {
             next={describeNext(newSessions ?? [])}
             onFollow={() => answerNews(newCompetition, true)}
             onDismiss={() => answerNews(newCompetition, false)}
+          />
+        )}
+        {offer && (
+          <OfferCard
+            key={offer.name}
+            name={offer.name}
+            competitions={offer.competitions}
+            starts={offerStarts}
+            todayMs={todayStart}
+            onAnswer={(picked) => answerOffer(offer.competitions, picked)}
           />
         )}
 

@@ -52,7 +52,7 @@ export interface GePage {
   standings: Standing[];
 }
 
-function toTeam(raw: unknown, codes: TeamCodes): Team | null {
+export function toTeam(raw: unknown, codes: TeamCodes = {}): Team | null {
   const data = asObject(raw);
   const id = toNumber(data.id);
   const name = toText(data.popularName) ?? toText(data.name);
@@ -67,14 +67,14 @@ function toTeam(raw: unknown, codes: TeamCodes): Team | null {
 }
 
 /** "NBA 2026/2027" → "2026/27"; a single year stays as it is. */
-function toSeason(editionName: string): string {
+export function toSeason(editionName: string): string {
   const [, first, second] = editionName.match(/(\d{4})\/(\d{4})/) ?? [];
   if (first && second) return `${first}/${second.slice(2)}`;
   return editionName.match(/\d{4}/)?.[0] ?? editionName;
 }
 
 /** The JSON the standings page embeds for its table component. */
-function readPageContext(html: string): JsonObject {
+export function readPageContext(html: string): JsonObject {
   const open = html.indexOf('id="tabela-context"');
   const start = html.indexOf('>', open);
   const end = html.indexOf('</script>', start);

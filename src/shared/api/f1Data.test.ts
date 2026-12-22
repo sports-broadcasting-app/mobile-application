@@ -8,6 +8,7 @@ import {
 import { isGameOn } from './sync/syncService';
 import { keepKnownCompetitions, withSeries } from './sync/snapshotService';
 import {
+  buildCupCompetition,
   buildF1Series,
   buildSnapshot,
   raceSessions,
@@ -33,6 +34,17 @@ jest.mock('expo-sqlite', () =>
 const published = () => ({
   ...buildSnapshot([scheduledMatch]),
   series: [buildF1Series()],
+});
+
+describe('competitions published apart', () => {
+  it('turns the published phased entries into competitions', () => {
+    const snapshot = withSeries({
+      ...published(),
+      phased: [buildCupCompetition()],
+    });
+    expect(snapshot.phased).toBeUndefined();
+    expect(snapshot.competitions.map((c) => c.slug)).toContain('carioca');
+  });
 });
 
 describe('Formula 1 in the snapshot', () => {

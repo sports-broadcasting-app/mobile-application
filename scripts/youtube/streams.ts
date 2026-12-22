@@ -5,11 +5,18 @@ import { applyStreams, keepStreamChannels, type Stream } from './match.ts';
 /**
  * The YouTube channels that stream games the ge does not list (La Liga,
  * part of the Italian league and the Premier League, more over time), by
- * channel id (from `channels?forHandle=`, checked on 2026-12-06).
+ * channel id (from `channels?forHandle=`, checked on 2026-12-06; the CBF and
+ * FPF ones from their channel pages on 2026-12-22).
  */
 export const YOUTUBE_CHANNELS = [
   { name: 'CazéTV', id: 'UCZiYbVptd3PVPf4f6eR6UaQ' },
   { name: 'SportyNet', id: 'UCMcc9elPZGpg6eU4i3YaCpA' },
+  // CBF TV (@brasil, linked as "CBF TV" from cbf.com.br): the Copa do Brasil
+  // games no partner picked. Not @CBFTV, an unrelated boxing channel.
+  { name: 'CBF TV', id: 'UCdQuDaRww5NkKpQQ1BJBWww' },
+  // FPF TV (@federacaopr, Federação Paranaense de Futebol, linked from
+  // federacaopr.com.br): the Paranaense games off RIC from 2027.
+  { name: 'FPF TV', id: 'UCb74ViTMFgndOaTehM5PVdg' },
 ] as const;
 
 const API = 'https://www.googleapis.com/youtube/v3';

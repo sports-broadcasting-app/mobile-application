@@ -16,6 +16,18 @@ export function assertValidSnapshot(snapshot: Snapshot): void {
         `${competition.name}: belongs in series, not competitions`,
       );
     }
+    // Builds before 2.2 would follow it by sport and mix its phases.
+    if (competition.phases) {
+      throw new Error(
+        `${competition.name}: belongs in phased, not competitions`,
+      );
+    }
+    assertValidCompetition(competition);
+  }
+  for (const competition of snapshot.phased ?? []) {
+    if (!competition.phases || competition.sessions) {
+      throw new Error(`${competition.name}: a phased entry needs phases`);
+    }
     assertValidCompetition(competition);
   }
   for (const series of snapshot.series ?? []) {
@@ -36,6 +48,10 @@ export function assertValidCompetition(competition: CompetitionData): void {
   const { name, teams, matches, standings } = competition;
   if (teams.length < MIN_TEAMS) {
     throw new Error(`${name}: only ${teams.length} teams found`);
+  }
+  if (competition.phases) {
+    assertValidPhases(competition);
+    return;
   }
   if (standings.length !== teams.length) {
     throw new Error(`${name}: standings do not match the teams`);
@@ -126,6 +142,62 @@ function assertValidSeries(competition: CompetitionData): void {
     }
     if (!session.grandPrixId || !session.name) {
       throw new Error(`${name}: session ${session.id} without a weekend`);
+    }
+  }
+}
+
+/**
+ * A competition with phases (state championships, cups): its tables need
+ * not hold every club (a cup has none, a relegation group a few), nor its
+ * games outnumber them (a phase whose times are not out yet has none). What
+ * must hold: known clubs everywhere, one row per club in a phase, each game
+ * of a tie in the list and in its phase, valid dates.
+ */
+function assertValidPhases(competition: CompetitionData): void {
+  const { name, teams, matches, standings, phases = [] } = competition;
+  if (phases.length === 0) throw new Error(`${name}: phases without a phase`);
+  const teamIds = new Set(teams.map((team) => team.id));
+  const slugs = new Set<string>();
+  for (const phase of phases) {
+    if (!phase.slug || slugs.has(phase.slug) || !phase.name.trim()) {
+      throw new Error(`${name}: bad phase "${phase.slug}"`);
+    }
+    slugs.add(phase.slug);
+  }
+  const rows = new Set<string>();
+  for (const standing of standings) {
+    const key = `${standing.phase ?? ''}#${standing.teamId}`;
+    if (!teamIds.has(standing.teamId) || rows.has(key)) {
+      throw new Error(`${name}: bad standings row ${key}`);
+    }
+    if (!standing.phase || !slugs.has(standing.phase)) {
+      throw new Error(`${name}: standings row ${key} outside the phases`);
+    }
+    rows.add(key);
+  }
+  const matchesById = new Map(matches.map((match) => [match.id, match]));
+  for (const match of matches) {
+    if (!teamIds.has(match.homeTeamId) || !teamIds.has(match.awayTeamId)) {
+      throw new Error(`${name}: unknown team in match ${match.id}`);
+    }
+    if (Number.isNaN(Date.parse(match.startsAt))) {
+      throw new Error(`${name}: invalid date in match ${match.id}`);
+    }
+    if (match.phase !== undefined && !slugs.has(match.phase)) {
+      throw new Error(`${name}: match ${match.id} outside the phases`);
+    }
+  }
+  for (const phase of phases) {
+    for (const tie of phase.ties ?? []) {
+      const sides = [tie.home.teamId, tie.away.teamId, tie.winnerTeamId];
+      if (sides.some((id) => id !== null && !teamIds.has(id))) {
+        throw new Error(`${name}: unknown team in tie ${tie.id}`);
+      }
+      const orphan = tie.matchIds.find(
+        (id) => matchesById.get(id)?.phase !== phase.slug,
+      );
+      if (orphan)
+        throw new Error(`${name}: tie ${tie.id} lost match ${orphan}`);
     }
   }
 }

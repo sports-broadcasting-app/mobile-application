@@ -38,7 +38,7 @@ export interface MultisportLeague {
 }
 
 /** The service the standings page itself queries for each round. */
-const GRAPHQL_URL = 'https://geql.globo.com/graphql';
+export const GRAPHQL_URL = 'https://geql.globo.com/graphql';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Broadcasters are announced days before; rounds further out can wait. */
 const LOOKAHEAD_MS = 10 * DAY_MS;
@@ -74,7 +74,11 @@ function isPlayable(phase: GePhase, phases: GePhase[]): boolean {
 }
 
 /** The GraphQL query of one round, as the ge page asks it. */
-function roundQuery(filter: GeFilter, phase: GePhase, round: number) {
+export function roundQuery(
+  filter: GeFilter,
+  phase: Pick<GePhase, 'slug'>,
+  round: number,
+) {
   return {
     operationName: 'GetMultisportMatchesByPhase',
     variables: {

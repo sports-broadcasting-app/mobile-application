@@ -28,9 +28,14 @@ interface OnboardingScreenProps {
 const competitionsOf = (sport: Sport) =>
   listCompetitions().filter((info) => info.sport === sport);
 
-/** "Superliga Masculina e Superliga Feminina": a sport's competitions. */
+/**
+ * "Superliga Masculina e Superliga Feminina": a sport's competitions. An
+ * offer group counts once, by its name ("… e Estaduais").
+ */
 function listNames(sport: Sport): string {
-  const names = competitionsOf(sport).map((info) => info.name);
+  const names = [
+    ...new Set(competitionsOf(sport).map((info) => info.offer ?? info.name)),
+  ];
   return names.length > 1
     ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
     : (names[0] ?? '');
@@ -73,9 +78,14 @@ export default function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
   };
 
   const chosen = SPORTS.filter(({ sport }) => sports.includes(sport));
+  // State championships and the like (an offer group) start unmarked.
   const fromSports = listCompetitions()
-    .filter((info) => sports.includes(info.sport))
+    .filter((info) => sports.includes(info.sport) && !info.offer)
     .map((info) => info.slug);
+  // An offer group of a chosen sport starts unmarked ("Estaduais").
+  const offered = listCompetitions().find(
+    (info) => sports.includes(info.sport) && info.offer,
+  )?.offer;
   const needsStep2 = chosen.some(
     ({ sport }) => competitionsOf(sport).length > 1,
   );
@@ -130,7 +140,9 @@ export default function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
             E as competições?
           </AppText>
           <AppText tone="secondary" style={styles.text}>
-            Já vêm todas marcadas. Desmarque o que não quer ver.
+            {offered
+              ? `Já vêm marcadas, menos os ${offered.toLowerCase()}: marque os seus. Desmarque o que não quer ver.`
+              : 'Já vêm todas marcadas. Desmarque o que não quer ver.'}
           </AppText>
 
           {chosen.map(({ sport, name }) => (

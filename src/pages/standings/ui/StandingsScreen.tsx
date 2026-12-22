@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -14,13 +15,18 @@ import { CompetitionChips } from '@/entities/competition/ui/CompetitionChips';
 import { Card } from '@/shared/ui/Card';
 import { StandingsList } from './StandingsList';
 import { RankingsList } from './RankingsList';
+import { PhaseTabs } from './PhaseTabs';
+import { KnockoutList } from './KnockoutList';
+import { defaultPhase } from '../lib/knockout';
 import { useCompetition } from '@/entities/competition/model/CompetitionContext';
 import { useSeasonCompetitions } from '@/entities/competition/model/useSeasonCompetitions';
 import { useFavorites } from '@/entities/team/model/FavoritesContext';
 import { useSync } from '@/shared/api/sync/SyncContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import {
+  useCompetitionMatches,
   useHasTransfers,
+  usePhases,
   useRankings,
   useStandings,
   useTeamsById,
@@ -49,6 +55,34 @@ export default function StandingsScreen() {
   const { sport, name, cuts, season } = getCompetition(competition);
   const openTransfers = () =>
     router.push({ pathname: '/transferencias', params: { competition } });
+
+  // Cups and state championships: one tab per phase, opening on the one
+  // being played. The pick is kept per competition.
+  const { data: phases = [] } = usePhases(competition);
+  const [picked, setPicked] = useState<{
+    competition: string;
+    slug: string;
+  } | null>(null);
+  const phase =
+    phases.find(
+      (item) =>
+        picked?.competition === competition && item.slug === picked.slug,
+    ) ?? defaultPhase(phases);
+  const { data: matches } = useCompetitionMatches(
+    competition,
+    phase?.kind === 'knockout',
+  );
+  const matchesById = useMemo(
+    () => new Map((matches ?? []).map((match) => [match.id, match])),
+    [matches],
+  );
+  const phaseStandings = useMemo(
+    () =>
+      phase
+        ? (standings ?? []).filter((row) => row.phase === phase.slug)
+        : (standings ?? []),
+    [standings, phase],
+  );
 
   return (
     <SafeAreaView
@@ -104,6 +138,14 @@ export default function StandingsScreen() {
         sports={followedSports}
         competitionsOf={followedIn}
       />
+      {phase && phases.length > 1 ? (
+        <PhaseTabs
+          key={competition}
+          phases={phases}
+          selected={phase.slug}
+          onSelect={(slug) => setPicked({ competition, slug })}
+        />
+      ) : null}
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
         // The content runs under the floating glass tab bar.
@@ -128,14 +170,32 @@ export default function StandingsScreen() {
           >
             {`A classificação da ${name} ainda não está no app. O calendário e onde passa cada sessão estão em Jogos.`}
           </AppText>
+        ) : phase?.kind === 'knockout' ? (
+          <KnockoutList
+            key={`${competition}-${phase.slug}`}
+            phase={phase}
+            matchesById={matchesById}
+            teamsById={teamsById}
+            isFavorite={isFavorite}
+            onOpenMatch={(id) => router.push(`/match/${id}`)}
+          />
+        ) : phase && phaseStandings.length === 0 ? (
+          <AppText
+            variant="body"
+            tone="secondary"
+            testID="phase-table-empty"
+            style={styles.unavailable}
+          >
+            A tabela desta fase sai quando ela começar.
+          </AppText>
         ) : (
           <Card style={styles.table}>
             <StandingsList
               sport={sport}
-              standings={standings ?? []}
+              standings={phaseStandings}
               teamsById={teamsById}
               isFavorite={isFavorite}
-              cuts={cuts}
+              cuts={phase ? (phase.cuts ?? []) : cuts}
             />
           </Card>
         )}

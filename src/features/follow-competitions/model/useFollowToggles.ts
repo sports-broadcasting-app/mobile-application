@@ -38,9 +38,11 @@ export function useFollowToggles() {
   const setSport = useCallback(
     (sport: Sport, on: boolean) => {
       const own = competitionsOfSport(sport);
+      // Switching football on does not bring the state championships: they
+      // are picked one by one.
       setFollowed(
         on
-          ? [...followed, ...own]
+          ? [...followed, ...own.filter((slug) => !getCompetition(slug).offer)]
           : followed.filter((slug) => !own.includes(slug)),
       );
     },

@@ -11,9 +11,12 @@ import { useSync } from '@/shared/api/sync/SyncContext';
 import {
   countTransfers,
   deleteFavorite,
+  getCompetitionMatches,
+  getCompetitionStarts,
   getFavorites,
   getMatch,
   getMatchesBetween,
+  getPhases,
   getSeasonActivity,
   getStandings,
   getTeams,
@@ -24,6 +27,7 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 import {
   awayTeam,
+  buildCupCompetition,
   buildSnapshot,
   finishedMatch,
   flamengo,
@@ -63,6 +67,9 @@ jest.mock('@/shared/api/database', () => ({
   getTransfers: jest.fn(async () => []),
   countTransfers: jest.fn(async () => 0),
   saveFavorite: jest.fn(async () => {}),
+  getPhases: jest.fn(async () => []),
+  getCompetitionMatches: jest.fn(async () => []),
+  getCompetitionStarts: jest.fn(async () => ({})),
 }));
 
 function mockDayMatches(matches: Match[]) {
@@ -84,6 +91,9 @@ beforeEach(() => {
   mockDayMatches([]);
   (getTransfers as jest.Mock).mockResolvedValue([]);
   (countTransfers as jest.Mock).mockResolvedValue(0);
+  (getPhases as jest.Mock).mockResolvedValue([]);
+  (getCompetitionMatches as jest.Mock).mockResolvedValue([]);
+  (getCompetitionStarts as jest.Mock).mockResolvedValue({});
 });
 
 describe('HomeScreen', () => {
@@ -277,6 +287,35 @@ describe('HomeScreen', () => {
     expect(screen.queryByText('Superliga F')).toBeNull();
   });
 
+  it('offers the state championships once, nothing marked', async () => {
+    const cup = buildCupCompetition();
+    setCompetitionCatalog([
+      cup,
+      { ...cup, slug: 'paulista', name: 'Paulistão' },
+    ]);
+    (getCompetitionStarts as jest.Mock).mockResolvedValue({
+      carioca: {
+        first: Date.parse('2027-01-13T21:30:00-03:00'),
+        next: Date.parse('2027-01-13T21:30:00-03:00'),
+      },
+    });
+    render(<HomeScreen />);
+    expect(await screen.findByText('Os estaduais chegaram')).toBeTruthy();
+    expect(await screen.findByText('Começa qua, 13/01')).toBeTruthy();
+    expect(screen.getByTestId('offer-follow')).toBeDisabled();
+
+    fireEvent.press(screen.getByTestId('offer-carioca'));
+    expect(screen.getByText('Acompanhar 1')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('offer-follow'));
+
+    await waitFor(() => expect(screen.queryByTestId('offer-card')).toBeNull());
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      '@answered_offers',
+      JSON.stringify(['carioca', 'paulista']),
+    );
+    setCompetitionCatalog([]);
+  });
+
   it('shows only the day picked, even with few games', async () => {
     mockDayMatches([scheduledMatch]);
     render(<HomeScreen />);
@@ -357,6 +396,34 @@ describe('StandingsScreen', () => {
     expect(await screen.findByTestId('standings-season')).toHaveTextContent(
       'Temporada 2026/27',
     );
+    setCompetitionCatalog([]);
+  });
+
+  it('opens a competition with phases on the current one, tie by tie', async () => {
+    const cup = buildCupCompetition();
+    // Not offered here: followed like any league.
+    setCompetitionCatalog([{ ...cup, offer: undefined }]);
+    (getPhases as jest.Mock).mockResolvedValue(cup.phases);
+    (getStandings as jest.Mock).mockResolvedValue(cup.standings);
+    (getTeams as jest.Mock).mockResolvedValue(cup.teams);
+    (getCompetitionMatches as jest.Mock).mockResolvedValue(cup.matches);
+    render(<StandingsScreen />);
+    fireEvent.press(screen.getByText('Futebol'));
+    fireEvent.press(await screen.findByText('Carioca'));
+
+    // The final: first leg 1 x 0, the return leg still to play.
+    const final = await screen.findByTestId('tie-open-f1');
+    expect(final).toHaveTextContent(/IDA\s*VOLTA\s*TOTAL/);
+    expect(final).toHaveTextContent(/Flamengo\s*1\s*–\s*1/);
+    expect(final).toHaveTextContent(/Volta · dom, 14\/03 - 16:00/);
+    expect(screen.getByTestId('tie-f2')).toHaveTextContent(/Perdedor semi 1/);
+    fireEvent.press(final);
+    expect(mockPush).toHaveBeenCalledWith('/match/902');
+
+    fireEvent.press(screen.getByTestId('phase-tab-taca-guanabara'));
+    expect(await screen.findByTestId('standing-row-262')).toBeTruthy();
+    expect(screen.getByText('Grupo B')).toBeTruthy();
+    expect(screen.getAllByTestId('standing-cut-2')).toHaveLength(2);
     setCompetitionCatalog([]);
   });
 
@@ -742,6 +809,20 @@ describe('MatchDetailScreen', () => {
     });
     render(<MatchDetailScreen />);
     expect(await screen.findByText('Transmissão a definir')).toBeTruthy();
+  });
+
+  it('shows the penalties of a knockout game', async () => {
+    (getMatch as jest.Mock).mockResolvedValue({
+      ...footballMatch,
+      homeScore: 1,
+      awayScore: 1,
+      penalties: { home: 4, away: 3 },
+    });
+    (getTeams as jest.Mock).mockResolvedValue([flamengo, palmeiras]);
+    render(<MatchDetailScreen />);
+    expect(await screen.findByTestId('penalties')).toHaveTextContent(
+      'Pênaltis: 4 x 3',
+    );
   });
 
   it('handles an unknown match', async () => {
