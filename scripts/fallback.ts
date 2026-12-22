@@ -21,13 +21,29 @@ export interface CollectResult {
   kept: string[];
 }
 
+type Outcome =
+  { ok: true; collected: CompetitionData[] } | { ok: false; error: unknown };
+
+/** A source's competitions, checked; never rejects. */
+async function settle(source: Source): Promise<Outcome> {
+  try {
+    const collected = await source.collect();
+    collected.forEach(assertValidCompetition);
+    return { ok: true, collected };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
 /**
  * Collects every source, so one site being down or changing its page does not
  * freeze the others: a failed or suspicious source keeps its competitions
  * from the snapshot already online (with their old `updatedAt`); one never
  * published yet (a new league) is left out. Throws when the published
  * snapshot could not be read, or when every source failed, since
- * republishing the same data would only hide the problem.
+ * republishing the same data would only hide the problem. The sources run at
+ * the same time (`fetchText` keeps each site to one request at a time); their
+ * results are taken in the order given.
  */
 export async function collectWithFallback(
   sources: Source[],
@@ -36,15 +52,22 @@ export async function collectWithFallback(
 ): Promise<CollectResult> {
   const competitions: CompetitionData[] = [];
   const kept: string[] = [];
+  const running = sources.map((source) => ({
+    source,
+    outcome: settle(source),
+  }));
 
-  for (const source of sources) {
-    try {
-      const collected = await source.collect();
-      collected.forEach(assertValidCompetition);
+  for (const { source, outcome } of running) {
+    const result = await outcome;
+    if (result.ok) {
       competitions.push(
-        ...collected.map((c) => ({ ...c, updatedAt: now.toISOString() })),
+        ...result.collected.map((c) => ({
+          ...c,
+          updatedAt: now.toISOString(),
+        })),
       );
-    } catch (error) {
+    } else {
+      const { error } = result;
       const reason = error instanceof Error ? error.message : String(error);
       const old = source.slugs.map((slug) =>
         previous?.competitions.find((c) => c.slug === slug),

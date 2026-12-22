@@ -3,6 +3,12 @@ import type {
   MatchEvent,
 } from '../../src/shared/api/snapshot';
 import type { SourceIO } from '../source.ts';
+import {
+  isSettled,
+  matchesByRound,
+  needsFullRefresh,
+  refreshMark,
+} from '../refresh.ts';
 import { inLiveWindow } from '../schedule.ts';
 import {
   eventsMatchScore,
@@ -96,14 +102,24 @@ export async function collectFootballLeague(
   const { teams, standings } = parseStandings(standingsJson);
   const knownTeams = new Map(teams.map((team) => [team.id, team]));
 
+  // A full run asks only the rounds not over yet, and every round once a
+  // week (`needsFullRefresh`); a live run only those in its window.
+  const full = !liveRun && (io.offline || needsFullRefresh(previous, now));
+  const published = matchesByRound(previous);
   const rounds: RoundMatch[] = [];
+  let asked = 0;
+  let kept = 0;
   for (let round = 1; round <= page.lastRound; round++) {
-    if (liveRun && !liveRounds.has(round)) {
+    const old = published.get(round) ?? [];
+    const keep = liveRun
+      ? !liveRounds.has(round)
+      : !full && isSettled(old, now);
+    if (keep) {
       // Kept as published; no page to read (pageUrl null).
-      for (const match of previous?.matches ?? []) {
-        if (match.round === round)
-          rounds.push({ match: { ...match }, pageUrl: null });
+      for (const match of old) {
+        rounds.push({ match: { ...match }, pageUrl: null });
       }
+      kept++;
       continue;
     }
     const json = await io.find(
@@ -111,6 +127,7 @@ export async function collectFootballLeague(
       `${slug}-rodada-${round}.json`,
     );
     if (json === null) continue;
+    asked++;
     const parsed = parseRound(json, round, slug, now);
     if (liveRun) {
       // Broadcasters of games outside the window are not read again.
@@ -124,8 +141,14 @@ export async function collectFootballLeague(
     }
   }
 
+  console.log(
+    `${label}: ${asked} rounds asked, ${kept} kept${full ? ' (full refresh)' : ''}`,
+  );
+
   // Events: live matches always; finished ones from the published file, or
-  // read once (a bounded number per run) when they have none yet.
+  // read once (a bounded number per run) when they have none yet. Rounds
+  // kept as published have no page link, so older games without events
+  // wait for the weekly full pass.
   const reusable = reusableEvents(previous);
   const backfill = new Set(
     rounds
@@ -216,5 +239,6 @@ export async function collectFootballLeague(
     teams: [...knownTeams.values()],
     matches,
     standings,
+    ...refreshMark(full, previous, now),
   };
 }

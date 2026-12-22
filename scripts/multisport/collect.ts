@@ -5,6 +5,7 @@ import type {
   Sport,
 } from '../../src/shared/api/snapshot';
 import type { SourceIO } from '../source.ts';
+import { isSettled, needsFullRefresh, refreshMark } from '../refresh.ts';
 import { anyInLiveWindow } from '../schedule.ts';
 import {
   parseMatches,
@@ -35,18 +36,9 @@ export interface MultisportLeague {
 
 /** The service the standings page itself queries for each round. */
 const GRAPHQL_URL = 'https://geql.globo.com/graphql';
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-/** Settled: every game finished and the last one this long ago. */
-const SETTLED_AFTER_MS = 36 * HOUR_MS;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** Broadcasters are announced days before; rounds further out can wait. */
 const LOOKAHEAD_MS = 10 * DAY_MS;
-/**
- * Every round is fetched again once the last full pass is this old. Under a
- * day so the 06:00 full run (once a day, give or take GitHub's start delay)
- * always does it; live runs never do.
- */
-const FULL_REFRESH_EVERY_MS = 20 * HOUR_MS;
 
 /** Only the fields the parser reads, so a schema change elsewhere is harmless. */
 const MATCHES_QUERY = `
@@ -103,26 +95,7 @@ const roundKey = (label: string, round: number | null) => `${label}#${round}`;
 export function canReuse(games: Match[], now: number): boolean {
   if (games.length === 0) return false;
   const starts = games.map((m) => Date.parse(m.startsAt));
-  const settled =
-    games.every((m) => m.status === 'finished') &&
-    Math.max(...starts) < now - SETTLED_AFTER_MS;
-  return settled || Math.min(...starts) > now + LOOKAHEAD_MS;
-}
-
-/**
- * Whether this run asks for every round. Based on the age of the last full
- * pass, not on the clock: GitHub delays scheduled runs by hours, so a fixed
- * hour could be skipped for days. No previous data, or data from before this
- * field existed, means a full pass.
- */
-export function needsFullRefresh(
-  previous: CompetitionData | undefined,
-  now: number,
-): boolean {
-  const last = previous?.fullRefreshAt
-    ? Date.parse(previous.fullRefreshAt)
-    : NaN;
-  return Number.isNaN(last) || now - last >= FULL_REFRESH_EVERY_MS;
+  return isSettled(games, now) || Math.min(...starts) > now + LOOKAHEAD_MS;
 }
 
 /**
@@ -217,10 +190,6 @@ export async function collectMultisport(
     teams: [...knownTeams.values()],
     matches,
     standings: page.standings,
-    ...(full
-      ? { fullRefreshAt: new Date(now).toISOString() }
-      : previous?.fullRefreshAt
-        ? { fullRefreshAt: previous.fullRefreshAt }
-        : {}),
+    ...refreshMark(full, previous, now),
   };
 }

@@ -6,18 +6,44 @@ const TIMEOUT_MS = 30_000;
 export const RETRY_WAITS_MS = [5_000, 15_000];
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const pause = () => sleep(REQUEST_INTERVAL_MS);
 
 /** 5xx and 429 are worth another try; any other status will not change. */
 const isTransient = (status: number) => status >= 500 || status === 429;
 
 /**
- * Fetches with the collector's manners (identified, one request every two
- * seconds) and retries timeouts, network errors and transient statuses.
+ * Per host, the request in progress and the pause after it. Each site still
+ * gets one request at a time, two seconds apart, while different sites (the
+ * ge table service, its GraphQL, the CBV, YouTube) are read at the same time.
  */
-export async function fetchText(
+const hostTurns = new Map<string, Promise<unknown>>();
+
+/** Runs `task` once the host's previous request and pause are over. */
+function inTurn<T>(url: string, task: () => Promise<T>): Promise<T> {
+  const host = new URL(url).host;
+  const turn = (hostTurns.get(host) ?? Promise.resolve()).then(task);
+  // The pause follows a failure too; the chain itself never rejects.
+  hostTurns.set(host, turn.then(pause, pause));
+  return turn;
+}
+
+/**
+ * Fetches with the collector's manners (identified, one request at a time
+ * per site, two seconds apart) and retries timeouts, network errors and
+ * transient statuses.
+ */
+export function fetchText(
   url: string,
   init: RequestInit = {},
   waits: number[] = RETRY_WAITS_MS,
+): Promise<string> {
+  return inTurn(url, () => fetchWithRetries(url, init, waits));
+}
+
+async function fetchWithRetries(
+  url: string,
+  init: RequestInit,
+  waits: number[],
 ): Promise<string> {
   const method = init.method ?? 'GET';
   for (let attempt = 0; ; attempt++) {
@@ -35,11 +61,7 @@ export async function fetchText(
       failure = result;
     } else {
       console.log(`${method} ${url} -> ${result.status}`);
-      if (result.ok) {
-        const text = await result.text();
-        await sleep(REQUEST_INTERVAL_MS);
-        return text;
-      }
+      if (result.ok) return result.text();
       failure = new Error(`${url} returned ${result.status}`);
       if (!isTransient(result.status)) throw failure;
     }
@@ -60,7 +82,7 @@ export function postJson(url: string, body: unknown): Promise<string> {
   });
 }
 
-/** Downloads a page politely: one request every two seconds, identified. */
+/** Downloads a page politely: one request per site every two seconds, identified. */
 export function download(url: string): Promise<string> {
   return fetchText(url);
 }

@@ -122,6 +122,38 @@ describe('collectWithFallback', () => {
     expect(result.competitions.map((c) => c.slug)).toEqual(['nfl']);
   });
 
+  it('runs the sources at the same time and keeps their order', async () => {
+    const started: string[] = [];
+    let finishFirst = () => {};
+    const slow: Source = {
+      name: 'masculina',
+      slugs: ['masculina'],
+      collect: () => {
+        started.push('masculina');
+        return new Promise((resolve) => {
+          finishFirst = () => resolve([competition('masculina', 'lenta')]);
+        });
+      },
+    };
+    const fast: Source = {
+      ...ok('nfl'),
+      collect: () => {
+        started.push('nfl');
+        return ok('nfl').collect();
+      },
+    };
+
+    const result = collectWithFallback([slow, fast], previous, now);
+    // The second source started before the first one finished.
+    expect(started).toEqual(['masculina', 'nfl']);
+    finishFirst();
+
+    expect((await result).competitions.map((c) => c.slug)).toEqual([
+      'masculina',
+      'nfl',
+    ]);
+  });
+
   it('fails when the published snapshot could not be read', async () => {
     await expect(
       collectWithFallback([broken('NFL', ['nfl'])], null, now),
@@ -178,6 +210,28 @@ describe('fetchText', () => {
 
     expect(result).toEqual({ error: new Error('https://ge/x returned 502') });
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads different sites at once, one request at a time per site', async () => {
+    fetchMock.mockImplementation(async () => response(200, 'ok'));
+    const asked = () => fetchMock.mock.calls.map(([url]) => String(url));
+
+    const all = Promise.all([
+      fetchText('https://site-a/1'),
+      fetchText('https://site-a/2'),
+      fetchText('https://site-b/1'),
+    ]);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(asked()).toEqual(['https://site-a/1', 'https://site-b/1']);
+
+    // The same site waits two seconds after its previous answer.
+    await jest.advanceTimersByTimeAsync(1_999);
+    expect(asked()).toHaveLength(2);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(asked()).toContain('https://site-a/2');
+
+    await jest.runAllTimersAsync();
+    expect(await all).toEqual(['ok', 'ok', 'ok']);
   });
 
   it('does not retry a status that will not change', async () => {

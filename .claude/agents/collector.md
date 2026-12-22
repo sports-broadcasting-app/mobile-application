@@ -26,14 +26,23 @@ You maintain the Onde Passa data collector: `scripts/collect.ts` and its folders
 5. Update the tests that count competitions (CompetitionContext, screens, syncService).
 6. Update the collector bullets and the competitions list in CLAUDE.md.
 
-## How the multisport rounds are reused
+## How rounds are reused (multisport and football)
 
-`collectMultisport` (`scripts/multisport/collect.ts`) gets the league's previous `CompetitionData` from the published file.
+`collectMultisport` (`scripts/multisport/collect.ts`) and `collectFootballLeague` (`scripts/football/collect.ts`) get the league's previous `CompetitionData` from the published file. The shared rules live in `scripts/refresh.ts` (`isSettled`, `needsFullRefresh`, `refreshMark`, `matchesByRound`; tests in `scripts/refresh.test.ts`).
 
-- A round is reusable when it is settled (every game finished and the last one started over `SETTLED_AFTER_MS`, 36 h, ago) or starts more than `LOOKAHEAD_MS` (10 days) ahead. Reused games are keyed by `roundKey(phase label, round)`; a game fetched in this run wins over a reused one.
-- **Full refresh (by age, not by hour):** `needsFullRefresh(previous, now)` is true when `previous.fullRefreshAt` is missing, unparseable or at least 24 h old (`FULL_REFRESH_EVERY_MS`). Then nothing is reused and the result carries `fullRefreshAt = now`; otherwise it keeps the previous value. A fixed UTC hour did not work because GitHub delays scheduled runs past it. Offline (fixtures) runs are always full.
-- The log line says "`<League>: n rounds asked, m kept`", with "(full refresh)" appended on a full run. Normal sizes: NFL ~3 asked / 15 kept, NBA ~14 / 51; a full run asks every round (NFL 18, NBA 65+).
-- `fullRefreshAt` is an optional field of `CompetitionData` (`src/shared/api/snapshot.ts`); the app ignores it. Tests: the `needsFullRefresh` block in `scripts/multisport/parseGe.test.ts`.
+- **Settled** (`isSettled`): every game of the round finished and the last one started over 36 h ago. A postponed or never-closed game keeps the round open.
+- **Multisport:** a round is reusable when settled or starting more than `LOOKAHEAD_MS` (10 days) ahead (`canReuse`). Reused games are keyed by `roundKey(phase label, round)`; a game fetched in this run wins over a reused one.
+- **Football:** a full run keeps settled rounds from the published file (pushed with `pageUrl: null`, so no match page is read for them) and asks the rest, current and future rounds included (kickoffs move often). Older finished games still without events wait for the weekly pass: recent ones are filled while their round is not settled yet. Test: "keeps the rounds that are over between weekly full passes" in `scripts/source.test.ts`.
+- **Full refresh (by age, not by hour or weekday):** `needsFullRefresh(previous, now)` is true when `previous.fullRefreshAt` is missing, unparseable or at least `FULL_REFRESH_EVERY_MS` (6.5 days) old: then nothing is reused and the result carries `fullRefreshAt = now` (`refreshMark`); otherwise it keeps the previous value. The half day of slack lets the seventh day's 06:00 run do it even when the last pass came from the backup cron hours late. Before this change (PR pending) it was 20 h for the multisport leagues and football had no reuse: every daily run was a full pass. Live runs never do it; offline (fixtures) runs always do.
+- Log lines: "`<League>: n rounds asked, m kept`" (football and multisport), with "(full refresh)" on a full pass. Daily full run, mid-season: NBA ~14 asked; a European league asks the rounds not settled yet (~20 of 38 mid-season). A full pass asks every round (football 38, NFL 18, NBA 120+).
+- `fullRefreshAt` is an optional field of `CompetitionData` (`src/shared/api/snapshot.ts`); the app ignores it.
+
+## Requests per site, sources at the same time (PR pending)
+
+- `scripts/http.ts`: `fetchText` runs each request in its host's turn (`inTurn`, `hostTurns`): one request at a time per host, `REQUEST_INTERVAL_MS` (2 s) after the previous answer (or failure), retries inside the turn. Different hosts run at the same time. Before, the 2 s pause was global and the 2026-12-22 full run took 13.7 min for ~360 requests.
+- `collectWithFallback` (`scripts/fallback.ts`) starts every source at once (`settle`, never rejects) and takes the results in the given order, so the published order and fallback warnings are unchanged. Sources share hosts (every football league uses `api.globoesporte.globo.com`; NFL, NBA, F1 and the football agenda use `geql.globo.com`), so the full run is as long as its busiest host. `GET`/`POST` log lines of different sources interleave; the per-league summary lines keep their league prefix.
+- Shared per-run state in `scripts/collect.ts` stays safe concurrently: `fetchAgenda` and `footballData` cache promises (set synchronously), `geTables` and `footballDataIds` are keyed by league or match.
+- Tests: "reads different sites at once, one request at a time per site" and "runs the sources at the same time and keeps their order" in `scripts/fallback.test.ts`.
 
 ## Brasileirão goals and red cards (1.4, `Match.events`)
 
