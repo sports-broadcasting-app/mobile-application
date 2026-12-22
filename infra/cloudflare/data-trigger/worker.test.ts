@@ -93,6 +93,27 @@ describe('data trigger Worker', () => {
       ),
     ).toEqual({ mode: 'live', competitions: 'nfl' });
   });
+  it('runs live around the games of the cups, published in phased', () => {
+    const file = {
+      generatedAt: '2027-01-10T18:40:00Z',
+      competitions: [{ slug: 'serie-a', sport: 'futebol', matches: [] }],
+      phased: [
+        {
+          slug: 'paulista',
+          sport: 'futebol',
+          matches: [
+            { status: 'scheduled', startsAt: '2027-01-10T16:00:00-03:00' },
+          ],
+        },
+      ],
+    };
+    // 16:30 Brasília, during the game.
+    expect(decide(file, at('2027-01-10T19:30:00Z'))).toEqual({
+      mode: 'live',
+      competitions: 'paulista',
+    });
+  });
+
   it('runs live around Formula 1 sessions, published in series', () => {
     const file = {
       generatedAt: '2026-11-29T15:40:00Z',

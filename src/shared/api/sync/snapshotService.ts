@@ -15,8 +15,10 @@ const BODY_PREVIEW_LENGTH = 200;
 
 /**
  * Series (Formula 1) are published apart from the competitions, which older
- * builds require to have teams; from here on they are competitions too,
- * with sessions instead of teams and matches.
+ * builds require to have teams, and so are competitions with phases (cups,
+ * state championships), which builds before the 2.1 OTA would follow by
+ * sport and show with every phase in one table. From here on both are
+ * competitions too: series with sessions instead of teams and matches.
  */
 export function withSeries(snapshot: Snapshot): Snapshot {
   const series = (snapshot.series ?? []).map((entry) => ({
@@ -25,8 +27,11 @@ export function withSeries(snapshot: Snapshot): Snapshot {
     matches: entry.matches ?? [],
     standings: entry.standings ?? [],
   }));
-  const { series: _series, ...rest } = snapshot;
-  return { ...rest, competitions: [...snapshot.competitions, ...series] };
+  const { series: _series, phased = [], ...rest } = snapshot;
+  return {
+    ...rest,
+    competitions: [...snapshot.competitions, ...phased, ...series],
+  };
 }
 
 /**

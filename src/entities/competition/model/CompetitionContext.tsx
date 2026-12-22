@@ -25,6 +25,11 @@ export type CompetitionFilter = 'todos' | Sport | CompetitionSlug;
 export const FOLLOWED_KEY = '@followed_competitions';
 /** Competitions the user has already been offered (onboarding or a card). */
 export const KNOWN_KEY = '@known_competitions';
+/**
+ * Competitions of an offer group ("Estaduais") the user has answered: picked
+ * or not, in the card, the onboarding or the settings.
+ */
+export const ANSWERED_OFFERS_KEY = '@answered_offers';
 /** What every install knew before the list was stored (up to 1.4). */
 const KNOWN_BEFORE_1_5: CompetitionSlug[] = [
   'masculina',
@@ -64,8 +69,22 @@ interface CompetitionContextValue {
   news: CompetitionSlug[];
   /** Follows it (true) or not, and never offers it again. */
   answerNews: (competition: CompetitionSlug, follow: boolean) => void;
+  /**
+   * Groups of competitions never followed by themselves ("Estaduais"), with
+   * the ones not answered yet: the Home asks once which to follow.
+   */
+  offers: CompetitionOffer[];
+  /** Follows `picked` of the offered ones, and never offers them again. */
+  answerOffer: (offered: CompetitionSlug[], picked: CompetitionSlug[]) => void;
   /** Everything in this version was offered (the onboarding did it). */
   markAllKnown: () => void;
+}
+
+export interface CompetitionOffer {
+  /** "Estaduais". */
+  name: string;
+  /** Its competitions not answered yet, in display order. */
+  competitions: CompetitionSlug[];
 }
 
 const CompetitionContext = createContext<CompetitionContextValue>({
@@ -81,6 +100,8 @@ const CompetitionContext = createContext<CompetitionContextValue>({
   setCompetition: () => {},
   news: [],
   answerNews: () => {},
+  offers: [],
+  answerOffer: () => {},
   markAllKnown: () => {},
 });
 
@@ -103,6 +124,8 @@ function union(
 }
 
 const sportOf = (slug: CompetitionSlug) => getCompetition(slug).sport;
+const isOffered = (slug: CompetitionSlug) =>
+  Boolean(getCompetition(slug).offer);
 
 function store(key: string, list: CompetitionSlug[]): void {
   AsyncStorage.setItem(key, JSON.stringify(list)).catch(() => {});
@@ -127,7 +150,8 @@ function parseList(stored: string | null): CompetitionSlug[] | null {
 /**
  * What a stored state becomes in this version: competitions the install has
  * never seen join the followed list when their sport is followed, and are
- * offered (news) when it is not.
+ * offered (news) when it is not. Those of an offer group do neither: the
+ * offer card asks for them.
  */
 export function resolveNewCompetitions(
   followed: CompetitionSlug[],
@@ -138,7 +162,9 @@ export function resolveNewCompetitions(
   news: CompetitionSlug[];
 } {
   const sports = new Set(normalize(followed).map(sportOf));
-  const unseen = competitionSlugs().filter((slug) => !known.includes(slug));
+  const unseen = competitionSlugs().filter(
+    (slug) => !known.includes(slug) && !isOffered(slug),
+  );
   const joined = unseen.filter((slug) => sports.has(sportOf(slug)));
   return {
     followed: union(followed, joined),
@@ -160,6 +186,8 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
   // whole, so a competition not in the catalog yet is not lost.
   const [stored, setStored] = useState<CompetitionSlug[] | null>(null);
   const [known, setKnown] = useState<CompetitionSlug[] | null>(null);
+  // Null until read: the offer card waits for it, so it never flashes.
+  const [answered, setAnswered] = useState<CompetitionSlug[] | null>(null);
   const [filter, setFilterState] = useState<CompetitionFilter>('todos');
   const [competition, setCompetitionState] =
     useState<CompetitionSlug>(DEFAULT_COMPETITION);
@@ -168,8 +196,10 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     Promise.all([
       AsyncStorage.getItem(FOLLOWED_KEY),
       AsyncStorage.getItem(KNOWN_KEY),
+      AsyncStorage.getItem(ANSWERED_OFFERS_KEY),
     ])
-      .then(([storedFollowed, storedKnown]) => {
+      .then(([storedFollowed, storedKnown, storedAnswered]) => {
+        setAnswered(parseList(storedAnswered) ?? []);
         const list = parseList(storedFollowed);
         // Following everything (nothing stored) already covers new ones.
         if (list && list.length > 0) {
@@ -196,13 +226,25 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     }
   }, [stored, known, competitions]);
 
+  // Offered competitions not answered yet are never followed, even when the
+  // stored list has them (an older build followed them by their sport).
+  const pending = useMemo(
+    () =>
+      competitions
+        .filter((info) => info.offer && !answered?.includes(info.slug))
+        .map((info) => info.slug),
+    [competitions, answered],
+  );
+
   const followed = useMemo(() => {
-    const shown = competitions.map((info) => info.slug);
+    const shown = competitions
+      .map((info) => info.slug)
+      .filter((slug) => !pending.includes(slug));
     if (!stored) return shown;
     const list = shown.filter((slug) => stored.includes(slug));
     // Never empty: a list of competitions all gone means everything.
     return list.length > 0 ? list : shown;
-  }, [competitions, stored]);
+  }, [competitions, stored, pending]);
 
   const followedIn = useCallback(
     (sport: Sport) => followed.filter((slug) => sportOf(slug) === sport),
@@ -226,19 +268,36 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     }
   }, [followed, filter, competition, followedIn]);
 
-  const setFollowed = useCallback((next: CompetitionSlug[]) => {
-    const list = normalize(next);
-    if (list.length === 0) return;
-    setStored(list);
-    store(FOLLOWED_KEY, list);
-    // What is followed has been seen. Following everything until now (nothing
-    // known stored) was seeing every competition shown.
-    setKnown((current) => {
-      const all = union(current ?? competitionSlugs(), list);
-      store(KNOWN_KEY, all);
+  const answer = useCallback((slugs: CompetitionSlug[]) => {
+    if (slugs.length === 0) return;
+    setAnswered((current) => {
+      if (current && slugs.every((slug) => current.includes(slug))) {
+        return current;
+      }
+      const all = union(current ?? [], slugs);
+      store(ANSWERED_OFFERS_KEY, all);
       return all;
     });
   }, []);
+
+  const setFollowed = useCallback(
+    (next: CompetitionSlug[]) => {
+      const list = normalize(next);
+      if (list.length === 0) return;
+      // Following one in the settings answers its offer.
+      answer(list.filter(isOffered));
+      setStored(list);
+      store(FOLLOWED_KEY, list);
+      // What is followed has been seen. Following everything until now (nothing
+      // known stored) was seeing every competition shown.
+      setKnown((current) => {
+        const all = union(current ?? competitionSlugs(), list);
+        store(KNOWN_KEY, all);
+        return all;
+      });
+    },
+    [answer],
+  );
 
   const isFollowed = useCallback(
     (slug: CompetitionSlug) => followed.includes(slug),
@@ -267,10 +326,34 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     () =>
       known
         ? competitions
+            .filter((info) => !info.offer)
             .map((info) => info.slug)
             .filter((slug) => !known.includes(slug) && !followed.includes(slug))
         : [],
     [competitions, known, followed],
+  );
+
+  const offers = useMemo(() => {
+    if (!answered) return [];
+    const groups = new Map<string, CompetitionSlug[]>();
+    for (const slug of pending) {
+      const name = getCompetition(slug).offer ?? '';
+      groups.set(name, [...(groups.get(name) ?? []), slug]);
+    }
+    return [...groups].map(([name, list]) => ({ name, competitions: list }));
+  }, [pending, answered]);
+
+  const answerOffer = useCallback(
+    (offered: CompetitionSlug[], picked: CompetitionSlug[]) => {
+      answer(offered);
+      // Written even when nothing is picked: following everything (nothing
+      // stored) would otherwise take the offered ones in once answered.
+      setFollowed([
+        ...followed.filter((slug) => !offered.includes(slug)),
+        ...picked,
+      ]);
+    },
+    [answer, followed, setFollowed],
   );
 
   const answerNews = useCallback(
@@ -283,11 +366,13 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
     [known, followed, setFollowed],
   );
 
+  // The onboarding showed every competition, the offered ones unmarked.
   const markAllKnown = useCallback(() => {
     const all = union(known ?? [], competitionSlugs());
     setKnown(all);
     store(KNOWN_KEY, all);
-  }, [known]);
+    answer(competitionSlugs().filter(isOffered));
+  }, [known, answer]);
 
   const followedSports = useMemo(
     () => [...new Set(followed.map(sportOf))],
@@ -308,6 +393,8 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
       setCompetition,
       news,
       answerNews,
+      offers,
+      answerOffer,
       markAllKnown,
     }),
     [
@@ -323,6 +410,8 @@ export function CompetitionProvider({ children }: { children: ReactNode }) {
       setCompetition,
       news,
       answerNews,
+      offers,
+      answerOffer,
       markAllKnown,
     ],
   );

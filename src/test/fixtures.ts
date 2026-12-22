@@ -266,3 +266,127 @@ export function buildF1Series(
     sessions,
   };
 }
+
+/** Eight Rio clubs: the fewest a published competition may have. */
+const CARIOCA_CLUBS: Team[] = [
+  flamengo,
+  { id: '267', name: 'Vasco', code: 'VAS', badgeUrl: null },
+  { id: '266', name: 'Fluminense', code: 'FLU', badgeUrl: null },
+  { id: '263', name: 'Botafogo', code: 'BOT', badgeUrl: null },
+  { id: '1001', name: 'Bangu', code: 'BAN', badgeUrl: null },
+  { id: '1002', name: 'Madureira', code: 'MAD', badgeUrl: null },
+  { id: '1003', name: 'Nova Iguaçu', code: 'NIG', badgeUrl: null },
+  { id: '1004', name: 'Volta Redonda', code: 'VRE', badgeUrl: null },
+];
+
+function cupMatch(
+  id: string,
+  home: string,
+  away: string,
+  startsAt: string,
+  extra: Partial<Match>,
+): Match {
+  return {
+    id,
+    competition: 'carioca',
+    startsAt,
+    round: null,
+    roundLabel: 'Final',
+    homeTeamId: home,
+    awayTeamId: away,
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+    setScores: [],
+    channels: [],
+    venue: null,
+    city: null,
+    ...extra,
+  };
+}
+
+/**
+ * A state championship as published: a table phase (two groups), a
+ * two-legged final (first leg played) and a third-place game not drawn yet.
+ * Offered with the other state championships ("Estaduais").
+ */
+export function buildCupCompetition(): CompetitionData {
+  return {
+    slug: 'carioca',
+    sport: 'futebol',
+    name: 'Campeonato Carioca',
+    label: 'Carioca',
+    season: '2027',
+    offer: 'Estaduais',
+    teams: CARIOCA_CLUBS,
+    standings: CARIOCA_CLUBS.map((team, index) => ({
+      teamId: team.id,
+      position: (index % 4) + 1,
+      points: 9 - 3 * (index % 4),
+      matches: 3,
+      wins: 3 - (index % 4),
+      draws: 0,
+      losses: index % 4,
+      scoredFor: 5,
+      scoredAgainst: 3,
+      group: index < 4 ? 'Grupo A' : 'Grupo B',
+      phase: 'taca-guanabara',
+    })),
+    matches: [
+      cupMatch('800', '262', '267', '2027-01-14T21:30:00-03:00', {
+        round: 1,
+        roundLabel: '1ª rodada',
+        status: 'finished',
+        homeScore: 2,
+        awayScore: 1,
+        phase: 'taca-guanabara',
+      }),
+      cupMatch('901', '262', '266', '2027-03-07T16:00:00-03:00', {
+        roundLabel: 'Final · Ida',
+        status: 'finished',
+        homeScore: 1,
+        awayScore: 0,
+        phase: 'final',
+      }),
+      cupMatch('902', '266', '262', '2027-03-14T16:00:00-03:00', {
+        roundLabel: 'Final · Volta',
+        channels: ['TV Globo'],
+        phase: 'final',
+      }),
+    ],
+    phases: [
+      {
+        slug: 'taca-guanabara',
+        name: 'Taça Guanabara',
+        kind: 'table',
+        current: false,
+        cuts: [{ after: 2, label: 'Semifinal' }],
+      },
+      {
+        slug: 'final',
+        name: 'Final',
+        kind: 'knockout',
+        current: true,
+        legs: 2,
+        ties: [
+          {
+            id: 'f1',
+            name: 'Final',
+            home: { teamId: '262', label: null },
+            away: { teamId: '266', label: null },
+            matchIds: ['901', '902'],
+            winnerTeamId: null,
+          },
+          {
+            id: 'f2',
+            name: 'Disputa do 3º lugar',
+            home: { teamId: null, label: 'Perdedor semi 1' },
+            away: { teamId: null, label: 'Perdedor semi 2' },
+            matchIds: [],
+            winnerTeamId: null,
+          },
+        ],
+      },
+    ],
+  };
+}

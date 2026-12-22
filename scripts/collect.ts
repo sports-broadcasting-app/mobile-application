@@ -12,6 +12,8 @@ import {
   type Source,
 } from './fallback.ts';
 import { staleCompetitions } from './freshness.ts';
+import { collectCup } from './cups/collect.ts';
+import { CUPS } from './cups/cups.ts';
 import { collectFootballLeague } from './football/collect.ts';
 import {
   addAgendaScores,
@@ -176,6 +178,29 @@ async function main(): Promise<void> {
           );
         }
         return [football];
+      },
+    })),
+    // Competitions with phases (state championships, cups), one source each.
+    ...CUPS.map((cup): Source => ({
+      name: `${cup.name} (ge)`,
+      slugs: [cup.slug],
+      collect: async () => {
+        const collected = await collectCup(
+          cup,
+          io,
+          Date.now(),
+          previousOf(cup.slug),
+          liveOptions,
+        );
+        // Live and late scores from the ge agenda, as the leagues.
+        console.log(
+          await addAgendaScores(collected, {
+            now: Date.now(),
+            fetchAgenda: (date) =>
+              fetchAgenda(date, `football-agenda-${date}.json`),
+          }),
+        );
+        return [collected];
       },
     })),
     {

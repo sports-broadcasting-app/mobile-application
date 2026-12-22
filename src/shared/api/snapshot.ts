@@ -78,6 +78,54 @@ export interface Match {
    * for a finished match it is only kept when its goals add up to the score.
    */
   events?: MatchEvent[];
+  /**
+   * The `CompetitionPhase.slug` the game belongs to, in competitions with
+   * phases (state championships, cups). Absent elsewhere.
+   */
+  phase?: string;
+  /** A knockout game decided on penalties: the shoot-out score. */
+  penalties?: SetScore;
+}
+
+/**
+ * One side of a knockout tie: the team once it is known, else the source's
+ * words for who it will be ("1º A", "Venc. Quartas 1 ou 2", "Sorteio").
+ */
+export interface TieSide {
+  teamId: string | null;
+  label: string | null;
+}
+
+/** Two sides and their games (one, or home and away). */
+export interface KnockoutTie {
+  id: string;
+  /** As the source names it: "Quartas 1", "Chave 8", "Final". */
+  name: string;
+  home: TieSide;
+  away: TieSide;
+  /** The games of the tie in `matches`, in order (first leg first). */
+  matchIds: string[];
+  /** Who went through, once every game is over. */
+  winnerTeamId: string | null;
+}
+
+/**
+ * A stage of a competition with phases: a table (one group or several) or
+ * a knockout round. Standings and games name their phase by its slug.
+ */
+export interface CompetitionPhase {
+  slug: string;
+  /** "Taça Guanabara", "Quartas de final", "Fase de grupos". */
+  name: string;
+  kind: 'table' | 'knockout';
+  /** The stage the competition is in now. */
+  current: boolean;
+  /** Table: the lines across it (who goes on, who goes down). */
+  cuts?: StandingsCut[];
+  /** Knockout: 1 for a single game, 2 for home and away. */
+  legs?: number;
+  /** Knockout: the ties, in the source's order. */
+  ties?: KnockoutTie[];
 }
 
 /** What a motorsport session is, read from its ge name. */
@@ -125,6 +173,11 @@ export interface Standing {
    * counts within it. Absent when the competition has a single table.
    */
   group?: string;
+  /**
+   * The `CompetitionPhase.slug` of the table, in competitions with phases:
+   * a club may be in two (the first phase and a relegation group).
+   */
+  phase?: string;
 }
 
 /**
@@ -229,6 +282,16 @@ export interface CompetitionData {
   sessions?: RaceSession[];
   /** Motorsport: the standings tables (drivers, teams…), in display order. */
   rankings?: Ranking[];
+  /**
+   * The stages of a competition that is not one table (state championships,
+   * cups), in order. Absent: the standings are the whole season.
+   */
+  phases?: CompetitionPhase[];
+  /**
+   * Competitions offered together and never followed by themselves
+   * ("Estaduais"): the app asks once which of them to follow (2.1 OTA on).
+   */
+  offer?: string;
 }
 
 export interface Snapshot {
@@ -242,6 +305,12 @@ export interface Snapshot {
    * and ignore this key.
    */
   series?: CompetitionData[];
+  /**
+   * Competitions with phases (cups, state championships), published apart:
+   * builds before the 2.1 OTA ignore this key, so they neither follow them
+   * by sport nor mix every phase in one table (2.1 OTA on).
+   */
+  phased?: CompetitionData[];
 }
 
 /**

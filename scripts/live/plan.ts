@@ -29,8 +29,12 @@ export function buildLivePlan(
 ): LivePlan {
   const games: PlannedGame[] = [];
   for (const competition of competitions) {
+    // Football from ge: the leagues of a known table and the competitions
+    // with phases (state championships, cups); the Worker finds each game in
+    // the ge agenda by its id.
     const football =
-      competition.sport === 'futebol' && geTables[competition.slug];
+      competition.sport === 'futebol' &&
+      (geTables[competition.slug] || competition.phases);
     if (!football && competition.slug !== 'nfl') continue;
     const teams = new Map(competition.teams.map((team) => [team.id, team]));
     for (const match of competition.matches) {

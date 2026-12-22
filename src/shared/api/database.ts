@@ -10,6 +10,7 @@ import {
 } from '@/shared/lib/guards';
 import { parseJson } from '@/shared/lib/json';
 import {
+  CompetitionPhase,
   CompetitionSlug,
   Match,
   RaceSession,
@@ -30,7 +31,7 @@ const ETAG_KEY = 'etag';
 const SYNC_KEYS = [LAST_SYNC_KEY, SNAPSHOT_KEY, ETAG_KEY] as const;
 const SCHEMA_KEY = 'schemaVersion';
 /** Bump when the stored payloads change shape; favorites are always kept. */
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -42,9 +43,10 @@ const DATA_TABLES = `
     payload TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS teams (
-    id TEXT PRIMARY KEY,
+    id TEXT NOT NULL,
     competition TEXT NOT NULL,
-    payload TEXT NOT NULL
+    payload TEXT NOT NULL,
+    PRIMARY KEY (competition, id)
   );
   CREATE TABLE IF NOT EXISTS matches (
     id TEXT PRIMARY KEY,
@@ -55,11 +57,12 @@ const DATA_TABLES = `
   CREATE INDEX IF NOT EXISTS idx_matches_startsAtMs ON matches (startsAtMs);
   CREATE TABLE IF NOT EXISTS standings (
     competition TEXT NOT NULL,
+    phase TEXT NOT NULL DEFAULT '',
     teamId TEXT NOT NULL,
     position INTEGER NOT NULL,
     sortOrder INTEGER NOT NULL,
     payload TEXT NOT NULL,
-    PRIMARY KEY (competition, teamId)
+    PRIMARY KEY (competition, phase, teamId)
   );
   CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -260,21 +263,37 @@ export async function saveSnapshot(
     `);
 
     // What the app shows of each competition besides its games: the names,
-    // the lines across the table, the motorsport tables. A league added to
-    // the collector reaches the app through these rows (see toCatalog).
+    // the lines across the table, the motorsport tables, the phases of a
+    // cup. A league added to the collector reaches the app through these
+    // rows (see toCatalog).
     await insertRows(
       db,
       'competitions',
       ['slug', 'sortOrder', 'payload'],
       competitions.map(
-        ({ slug, sport, name, label, cuts, rankings, season }, index) => [
+        (
+          { slug, sport, name, label, cuts, rankings, season, phases, offer },
+          index,
+        ) => [
           slug,
           index,
-          JSON.stringify({ slug, sport, name, label, cuts, rankings, season }),
+          JSON.stringify({
+            slug,
+            sport,
+            name,
+            label,
+            cuts,
+            rankings,
+            season,
+            phases,
+            offer,
+          }),
         ],
       ),
     );
 
+    // A club plays several competitions under one ge id (Flamengo in the
+    // Brasileirão, the Carioca and the Copa do Brasil): one row each.
     await insertRows(
       db,
       'teams',
@@ -298,13 +317,16 @@ export async function saveSnapshot(
     );
     // The snapshot order is the display order: positions restart in each
     // group of a divided table, so sorting by them would interleave groups.
+    // A club may be in two tables of one competition (its first phase and
+    // a relegation group): the phase is part of the key.
     await insertRows(
       db,
       'standings',
-      ['competition', 'teamId', 'position', 'sortOrder', 'payload'],
+      ['competition', 'phase', 'teamId', 'position', 'sortOrder', 'payload'],
       competitions.flatMap(({ slug, standings }) =>
         standings.map((standing, index) => [
           slug,
+          standing.phase ?? '',
           standing.teamId,
           standing.position,
           index,
@@ -473,8 +495,12 @@ export async function getMatch(id: string): Promise<Match | null> {
 }
 
 export async function getTeams(competition?: CompetitionSlug): Promise<Team[]> {
+  // Without a competition, one row per club: the same id in several
+  // competitions is the same club.
   const teams = await queryRows(
-    `SELECT payload FROM teams ${competition ? 'WHERE competition = ?' : ''}`,
+    competition
+      ? 'SELECT payload FROM teams WHERE competition = ?'
+      : 'SELECT payload FROM teams GROUP BY id',
     competition ? [competition] : [],
     isTeam,
   );
@@ -530,6 +556,63 @@ export async function getRankings(
     [competition],
   );
   return (row && toCompetitionRecord(parseJson(row.payload))?.rankings) || [];
+}
+
+/** The stages of a cup or state championship, in order; none elsewhere. */
+export async function getPhases(
+  competition: CompetitionSlug,
+): Promise<CompetitionPhase[]> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ payload: string }>(
+    'SELECT payload FROM competitions WHERE slug = ?',
+    [competition],
+  );
+  return (row && toCompetitionRecord(parseJson(row.payload))?.phases) || [];
+}
+
+/** Every game of a competition, in order (a cup's knockout ties). */
+export async function getCompetitionMatches(
+  competition: CompetitionSlug,
+): Promise<Match[]> {
+  return queryRows(
+    `SELECT payload FROM matches WHERE competition = ?
+      ORDER BY startsAtMs ASC`,
+    [competition],
+    isMatch,
+  );
+}
+
+/** When a competition's games start: its first ever, its next one. */
+export interface CompetitionStarts {
+  first: number;
+  /** Null when nothing is left from the asked instant on. */
+  next: number | null;
+}
+
+/** The first and the next game, from `fromMs` on, of these competitions. */
+export async function getCompetitionStarts(
+  competitions: CompetitionSlug[],
+  fromMs: number,
+): Promise<Partial<Record<CompetitionSlug, CompetitionStarts>>> {
+  if (competitions.length === 0) return {};
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    competition: string;
+    first: number;
+    next: number | null;
+  }>(
+    `SELECT competition, MIN(startsAtMs) AS first,
+        MIN(CASE WHEN startsAtMs >= ? THEN startsAtMs END) AS next
+      FROM matches WHERE competition IN (${placeholders(competitions)})
+      GROUP BY competition`,
+    [fromMs, ...competitions],
+  );
+  return Object.fromEntries(
+    rows.map(({ competition, first, next }) => [
+      competition,
+      { first: Number(first), next: next === null ? null : Number(next) },
+    ]),
+  );
 }
 
 export async function getStandings(

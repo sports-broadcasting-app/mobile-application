@@ -5,10 +5,13 @@ import { useLiveScores } from './live/LiveScoresContext';
 import { withLiveScore, withLiveScores } from './live/liveScores';
 import {
   countTransfers,
+  getCompetitionStarts,
+  getCompetitionMatches,
   getGrandPrix,
   getMatch,
   getMatchesBetween,
   getNextSessions,
+  getPhases,
   getRankings,
   getSeasonActivity,
   getSessionsBetween,
@@ -118,6 +121,52 @@ export function useStandings(competition: CompetitionSlug) {
   return useQuery({
     queryKey: ['standings', competition, dataVersion],
     queryFn: () => getStandings(competition),
+  });
+}
+
+/** The stages of a cup or state championship; empty elsewhere. */
+export function usePhases(competition: CompetitionSlug) {
+  const { dataVersion } = useSync();
+  return useQuery({
+    queryKey: ['phases', competition, dataVersion],
+    queryFn: () => getPhases(competition),
+  });
+}
+
+/** Every game of one competition, live scores on top. */
+export function useCompetitionMatches(
+  competition: CompetitionSlug,
+  enabled = true,
+) {
+  const { dataVersion } = useSync();
+  const live = useLiveScores();
+  const query = useQuery({
+    queryKey: ['competitionMatches', competition, dataVersion],
+    queryFn: () => getCompetitionMatches(competition),
+    enabled,
+  });
+  const data = useMemo(
+    () => query.data && withLiveScores(query.data, live, Date.now()),
+    [query.data, live],
+  );
+  return { ...query, data };
+}
+
+/** The first and the next game of these competitions, from `fromMs` on. */
+export function useCompetitionStarts(
+  competitions: CompetitionSlug[],
+  fromMs: number,
+) {
+  const { dataVersion } = useSync();
+  return useQuery({
+    queryKey: [
+      'competitionStarts',
+      competitions.join(','),
+      fromMs,
+      dataVersion,
+    ],
+    queryFn: () => getCompetitionStarts(competitions, fromMs),
+    enabled: competitions.length > 0,
   });
 }
 

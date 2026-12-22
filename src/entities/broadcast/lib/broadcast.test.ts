@@ -19,6 +19,13 @@ describe('getChannelUrl', () => {
     expect(getChannelUrl('Record')).toContain('playplus');
   });
 
+  it('maps the federations’ YouTube channels of the cups', () => {
+    expect(getChannelUrl('CBF TV')).toBe('https://www.youtube.com/@brasil');
+    expect(getChannelUrl('FPF TV')).toBe(
+      'https://www.youtube.com/@federacaopr',
+    );
+  });
+
   it('maps the NFL channels', () => {
     expect(getChannelUrl('Disney+')).toContain('disneyplus.com');
     expect(getChannelUrl('ESPN')).toContain('disneyplus.com');

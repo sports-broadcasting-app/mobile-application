@@ -216,6 +216,16 @@ export default function MatchDetailScreen() {
               <AppText style={styles.score}>x</AppText>
             )}
           </View>
+          {match.penalties ? (
+            <AppText
+              variant="captionStrong"
+              tone="secondary"
+              capped
+              testID="penalties"
+            >
+              {`Pênaltis: ${match.penalties.home} x ${match.penalties.away}`}
+            </AppText>
+          ) : null}
           {match.status === 'live' && <LiveBadge testID="live-badge" />}
         </View>
         <TeamColumn

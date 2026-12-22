@@ -20,6 +20,17 @@ const CHANNEL_APPS: ChannelApp[] = [
     url: 'https://www.youtube.com/@SportyNetBrasil',
     app: 'o YouTube',
   },
+  {
+    pattern: /cbf tv/,
+    url: 'https://www.youtube.com/@brasil',
+    app: 'o YouTube',
+  },
+  // The Federação Paranaense's channel (the Paranaense from 2027).
+  {
+    pattern: /fpf tv/,
+    url: 'https://www.youtube.com/@federacaopr',
+    app: 'o YouTube',
+  },
   // ESPN streams inside Disney+ in Brazil.
   {
     pattern: /espn|disney/,
