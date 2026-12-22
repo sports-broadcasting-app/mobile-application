@@ -379,3 +379,14 @@ export function eventsMatchScore(
     events.filter((e) => e.type !== 'red-card' && e.side === side).length;
   return goals('home') === homeScore && goals('away') === awayScore;
 }
+
+/**
+ * The season as fans write it, from ge's edition name: "Campeonato
+ * Brasileiro 2027" → "2027", "Campeonato Espanhol 2026/27" and "Liga dos
+ * Campeões 2026/2027" → "2026/27". Without a year, the current one.
+ */
+export function seasonLabel(editionName: string, now: number): string {
+  const span = editionName.match(/(\d{4})\s*[/-]\s*(\d{2}|\d{4})\b/);
+  if (span?.[1] && span[2]) return `${span[1]}/${span[2].slice(-2)}`;
+  return editionName.match(/\d{4}/)?.[0] ?? String(new Date(now).getFullYear());
+}

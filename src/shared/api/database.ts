@@ -267,10 +267,10 @@ export async function saveSnapshot(
       'competitions',
       ['slug', 'sortOrder', 'payload'],
       competitions.map(
-        ({ slug, sport, name, label, cuts, rankings }, index) => [
+        ({ slug, sport, name, label, cuts, rankings, season }, index) => [
           slug,
           index,
-          JSON.stringify({ slug, sport, name, label, cuts, rankings }),
+          JSON.stringify({ slug, sport, name, label, cuts, rankings, season }),
         ],
       ),
     );

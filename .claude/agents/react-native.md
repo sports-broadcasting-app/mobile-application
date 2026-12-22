@@ -264,3 +264,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 ## NBA League Pass link (PR #85)
 
 - `CHANNEL_APPS` (`src/entities/broadcast/lib/broadcast.ts`) maps `/league pass/` to https://www.nba.com/league-pass ("Abrindo o NBA League Pass…"); the collector adds "NBA League Pass" to every NBA game. Builds without this entry (2.1.0 before the OTA, and older) show it as text, "Passa na NBA League Pass", instead of a button. Test: "maps the NBA channels" in `broadcast.test.ts`.
+
+## Season under the standings title (PR pending)
+
+- `CompetitionRecord.season` / `CatalogEntry.season` / `CompetitionInfo.season`: `saveSnapshot` keeps the file's `season` in the `competitions` payload (JSON column, no `SCHEMA_VERSION` bump), `toCompetitionRecord` reads it back, `toCatalog` spreads it trimmed (`seasonOf`, nothing when blank). `StandingsScreen` shows `Temporada {season}` (`testID="standings-season"`, `meta`/`secondary`) under the competition name, so the all-zero Brasileirão 2027 table reads as a new season, not as broken data. Tests: `competitions.test.ts` ("keeps the season the file gives…"), `screens.test.tsx` ("says which season the table is"), `database.test.ts`. Checked on the Android emulator: "Brasileirão Série A / Temporada 2027".

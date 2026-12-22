@@ -5,6 +5,7 @@ import {
   parseRound,
   parseStandings,
   parseTablePage,
+  seasonLabel,
   toInstant,
 } from './parseGe';
 
@@ -349,5 +350,20 @@ describe('parseEvents', () => {
     const events = parseEvents(page, '262', '293') ?? [];
     expect(eventsMatchScore(events, 0, 2)).toBe(true);
     expect(eventsMatchScore(events, 1, 1)).toBe(false);
+  });
+});
+
+describe('seasonLabel', () => {
+  const now = Date.parse('2026-12-22T12:00:00-03:00');
+
+  it('writes the season as fans do', () => {
+    expect(seasonLabel('Campeonato Brasileiro 2027', now)).toBe('2027');
+    expect(seasonLabel('Campeonato Espanhol 2026/27', now)).toBe('2026/27');
+    expect(seasonLabel('Liga dos Campeões 2026/2027', now)).toBe('2026/27');
+    expect(seasonLabel('Campeonato Inglês 2026-2027', now)).toBe('2026/27');
+  });
+
+  it('falls back to the current year without one', () => {
+    expect(seasonLabel('', now)).toBe('2026');
   });
 });

@@ -46,7 +46,7 @@ export default function StandingsScreen() {
   const { data: rankings } = useRankings(competition);
   const hasTransfers = useHasTransfers(competition);
   const router = useRouter();
-  const { sport, name, cuts } = getCompetition(competition);
+  const { sport, name, cuts, season } = getCompetition(competition);
   const openTransfers = () =>
     router.push({ pathname: '/transferencias', params: { competition } });
 
@@ -57,17 +57,25 @@ export default function StandingsScreen() {
     >
       {/* The tab already says Classificação: the title names the table. */}
       <View style={styles.header}>
-        <AppText
-          variant="screenTitle"
-          // Screen titles are already large; uncapped they broke mid-word.
-          capped
-          // Smaller than other screen titles: "Superliga Masculina" and
-          // "Campeonato Italiano" fit, a longer name takes a second line.
-          numberOfLines={2}
-          style={styles.title}
-        >
-          {name}
-        </AppText>
+        <View style={styles.heading}>
+          <AppText
+            variant="screenTitle"
+            // Screen titles are already large; uncapped they broke mid-word.
+            capped
+            // Smaller than other screen titles: "Superliga Masculina" and
+            // "Campeonato Italiano" fit, a longer name takes a second line.
+            numberOfLines={2}
+            style={styles.title}
+          >
+            {name}
+          </AppText>
+          {/* Which season the table is: a new one starts all at zero. */}
+          {season ? (
+            <AppText variant="meta" tone="secondary" testID="standings-season">
+              {`Temporada ${season}`}
+            </AppText>
+          ) : null}
+        </View>
         {hasTransfers && (
           <TouchableOpacity
             accessibilityRole="button"
@@ -148,8 +156,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
   },
-  title: {
+  heading: {
     flex: 1,
+    gap: spacing.xs,
+  },
+  title: {
     fontSize: typography.size.xxl,
     lineHeight: 30,
   },

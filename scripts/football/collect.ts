@@ -18,6 +18,7 @@ import {
   parseRound,
   parseStandings,
   parseTablePage,
+  seasonLabel,
   type RoundMatch,
 } from './parseGe.ts';
 import type { FootballLeague } from './leagues.ts';
@@ -223,8 +224,7 @@ export async function collectFootballLeague(
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
     league.allGamesOn,
   );
-  const season =
-    page.editionName.match(/\d{4}/)?.[0] ?? String(new Date(now).getFullYear());
+  const season = seasonLabel(page.editionName, now);
 
   return {
     slug,
