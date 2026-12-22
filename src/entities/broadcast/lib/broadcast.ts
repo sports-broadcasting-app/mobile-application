@@ -33,6 +33,12 @@ const CHANNEL_APPS: ChannelApp[] = [
     url: 'https://www.hbomax.com/',
     app: 'a HBO Max',
   },
+  // Every NBA game in Brazil; nba.com hands over to the NBA app.
+  {
+    pattern: /league pass/,
+    url: 'https://www.nba.com/league-pass',
+    app: 'o NBA League Pass',
+  },
   // NFL Game Pass is sold through DAZN in Brazil.
   { pattern: /game pass|dazn/, url: 'https://www.dazn.com/', app: 'o DAZN' },
   // SporTV, Premiere and TV Globo stream inside Globoplay.

@@ -135,3 +135,32 @@ export function applyBroadcasts(
   }
   return log;
 }
+
+/**
+ * Channels that show every game of a league in Brazil (HBO Max for the
+ * Champions League, NBA League Pass), with the article that says so. Only
+ * when it is true for every game.
+ */
+export interface AllGamesOn {
+  channels: string[];
+  source: string;
+}
+
+/**
+ * The games with the league's every-game channels after the source's ones.
+ * Returns new games: reused ones are the published file's own objects.
+ */
+export function addAllGamesChannels(
+  matches: Match[],
+  allGamesOn: AllGamesOn | undefined,
+): Match[] {
+  if (!allGamesOn) return matches;
+  return matches.map((match) => {
+    const missing = allGamesOn.channels.filter(
+      (channel) => !match.channels.includes(channel),
+    );
+    return missing.length === 0
+      ? match
+      : { ...match, channels: [...match.channels, ...missing] };
+  });
+}

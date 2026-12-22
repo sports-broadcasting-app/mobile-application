@@ -211,8 +211,9 @@ export interface CompetitionData {
    */
   updatedAt?: string;
   /**
-   * When every round was last fetched. The ge multisport leagues reuse
-   * settled rounds in between and ask for all of them again once a day.
+   * When every round was last fetched. The ge leagues (football, NFL, NBA)
+   * reuse settled rounds in between and ask for all of them again about once
+   * a week (`scripts/refresh.ts`).
    */
   fullRefreshAt?: string;
   /**

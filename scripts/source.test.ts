@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { CompetitionData } from '../src/shared/api/snapshot';
 import { collectFootballLeague } from './football/collect';
 import { FOOTBALL_LEAGUES, type FootballLeague } from './football/leagues';
 import { fixturesIO, type SourceIO } from './source';
@@ -124,6 +125,58 @@ describe('collectors over a SourceIO', () => {
     expect(competition).toMatchObject({ slug: 'serie-b', label: 'Série B' });
     expect(competition.matches[0]?.competition).toBe('serie-b');
     expect(asked.every((f) => f.startsWith('serie-b-'))).toBe(true);
+  });
+
+  it('keeps the rounds that are over between weekly full passes', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const first = await collectFootballLeague(
+      SERIE_A,
+      memoryIO(leaguePages('serie-a')).io,
+      NOW,
+    );
+    const game = first.matches[0]!;
+    const previous: CompetitionData = {
+      ...first,
+      fullRefreshAt: new Date(NOW - 2 * DAY).toISOString(),
+      matches: [
+        {
+          ...game,
+          id: 'over',
+          round: 34,
+          status: 'finished',
+          startsAt: '2026-11-08T16:00:00-03:00',
+          homeScore: 1,
+          awayScore: 0,
+        },
+        game,
+      ],
+    };
+    // A network run (not offline), so the published file can be leaned on.
+    const run = (fullRefreshAt: string) => {
+      const { io, asked } = memoryIO(leaguePages('serie-a'));
+      const collected = collectFootballLeague(
+        SERIE_A,
+        { ...io, offline: false },
+        NOW,
+        { ...previous, fullRefreshAt },
+      );
+      const rounds = () => asked.filter((f) => f.startsWith('serie-a-rodada-'));
+      return { collected, rounds };
+    };
+
+    const daily = run(new Date(NOW - 2 * DAY).toISOString());
+    const competition = await daily.collected;
+    expect(daily.rounds()).toHaveLength(37);
+    expect(daily.rounds()).not.toContain('serie-a-rodada-34.json');
+    expect(competition.matches.map((m) => m.id)).toEqual(['over', '346365']);
+    expect(competition.fullRefreshAt).toBe(previous.fullRefreshAt);
+
+    // A week after the last full pass: every round again.
+    const weekly = run(new Date(NOW - 7 * DAY).toISOString());
+    expect((await weekly.collected).fullRefreshAt).toBe(
+      new Date(NOW).toISOString(),
+    );
+    expect(weekly.rounds()).toHaveLength(38);
   });
 
   it('refuses a league whose ge phase is not round-robin', async () => {

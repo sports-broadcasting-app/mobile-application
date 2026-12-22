@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  addAllGamesChannels,
   applyBroadcasts,
   brasiliaDate,
   type BroadcastFile,
 } from './broadcasts';
+import { NBA } from './nba/collect';
 import type { CompetitionData, Match } from '../src/shared/api/snapshot';
 
 const rams = { id: '1', name: 'Los Angeles Rams', code: 'LAR', badgeUrl: null };
@@ -102,6 +104,38 @@ describe('applyBroadcasts', () => {
     expect(run({ date: '25/11/2026' })).toThrow('date');
     expect(run({ channels: [] })).toThrow('channels');
     expect(run({ home: 'XYZ' })).toThrow('team code');
+  });
+});
+
+describe('addAllGamesChannels', () => {
+  const allGamesOn = {
+    channels: ['NBA League Pass'],
+    source: 'https://example.com/league-pass',
+  };
+
+  it('adds the every-game channel after the source ones, once', () => {
+    const withPrime = { ...game, channels: ['Prime Video'] };
+    const already = { ...game, id: 'm2', channels: ['NBA League Pass'] };
+
+    const [first, second] = addAllGamesChannels(
+      [withPrime, already],
+      allGamesOn,
+    );
+
+    expect(first!.channels).toEqual(['Prime Video', 'NBA League Pass']);
+    expect(second!.channels).toEqual(['NBA League Pass']);
+    // The published file's games are not touched.
+    expect(withPrime.channels).toEqual(['Prime Video']);
+  });
+
+  it('leaves a league without one as it is', () => {
+    const matches = [game];
+    expect(addAllGamesChannels(matches, undefined)).toBe(matches);
+  });
+
+  it('puts every NBA game on League Pass, with the article that says so', () => {
+    expect(NBA.allGamesOn?.channels).toEqual(['NBA League Pass']);
+    expect(NBA.allGamesOn?.source).toMatch(/^https:\/\//);
   });
 });
 

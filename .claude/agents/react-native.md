@@ -260,3 +260,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 - `entities/match`: `lib/goalLabel.ts`, `model/useScoreChange.ts` (`{ key, home, away }` diffs), `ui/RollingScore.tsx` (old number slides out, new springs in; clears on a timer too), `ui/GoalCelebration.tsx` (tag pops and fades after `GOAL_TAG_MS`, 6 confetti when `confetti`). Mounted with `key={change.key}` in `MatchCard` (absolute over the score, plus the `flash` border overlay) and `MatchDetailScreen` (score line now `RollingScore`s with `accessibilityLabel` "3 x 1", testID `score-line`; tests query by label).
 - Checked on iOS and Android with a temporary fake-goal timer in `LiveScoresProvider` (removed): tag, roll, confetti on the favorite's goal, ring.
 - Tests: `goalLabel.test.ts`, `useScoreChange.test.ts`, `LiveBadge.test.tsx`, `MatchCard.test.tsx` ("celebrates a goal…").
+
+## NBA League Pass link (PR #85)
+
+- `CHANNEL_APPS` (`src/entities/broadcast/lib/broadcast.ts`) maps `/league pass/` to https://www.nba.com/league-pass ("Abrindo o NBA League Pass…"); the collector adds "NBA League Pass" to every NBA game. Builds without this entry (2.1.0 before the OTA, and older) show it as text, "Passa na NBA League Pass", instead of a button. Test: "maps the NBA channels" in `broadcast.test.ts`.
