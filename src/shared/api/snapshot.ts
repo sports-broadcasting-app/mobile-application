@@ -289,7 +289,7 @@ export interface CompetitionData {
   phases?: CompetitionPhase[];
   /**
    * Competitions offered together and never followed by themselves
-   * ("Estaduais"): the app asks once which of them to follow (2.1 OTA on).
+   * ("Estaduais"): the app asks once which of them to follow (2.2 on).
    */
   offer?: string;
 }
@@ -307,8 +307,8 @@ export interface Snapshot {
   series?: CompetitionData[];
   /**
    * Competitions with phases (cups, state championships), published apart:
-   * builds before the 2.1 OTA ignore this key, so they neither follow them
-   * by sport nor mix every phase in one table (2.1 OTA on).
+   * builds before 2.2 ignore this key, so they neither follow them
+   * by sport nor mix every phase in one table (2.2 on).
    */
   phased?: CompetitionData[];
 }

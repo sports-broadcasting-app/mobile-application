@@ -13,7 +13,7 @@ export interface CupAllGamesOn extends AllGamesOn {
 /**
  * Football competitions with phases: groups and knockouts (state
  * championships, Libertadores, Copa do Brasil). Each entry is its own
- * source (fallback per competition). The app (2.1 OTA on) shows their
+ * source (fallback per competition). The app (2.2 on) shows their
  * phases in Classificação; builds before it show the games and the tables.
  */
 export interface Cup {

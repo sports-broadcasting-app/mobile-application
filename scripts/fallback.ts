@@ -132,7 +132,7 @@ export async function loadPrevious(url: string): Promise<Snapshot | null> {
  * The file as published: competitions without teams (Formula 1) go to
  * `series`, since builds before 1.5 reject the whole file when an entry of
  * `competitions` has no teams; competitions with phases (cups, state
- * championships) go to `phased`, which builds before the 2.1 OTA ignore:
+ * championships) go to `phased`, which builds before 2.2 ignore:
  * they would follow them by sport and mix every phase in one table.
  */
 export function toPublished(

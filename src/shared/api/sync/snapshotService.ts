@@ -16,7 +16,7 @@ const BODY_PREVIEW_LENGTH = 200;
 /**
  * Series (Formula 1) are published apart from the competitions, which older
  * builds require to have teams, and so are competitions with phases (cups,
- * state championships), which builds before the 2.1 OTA would follow by
+ * state championships), which builds before 2.2 would follow by
  * sport and show with every phase in one table. From here on both are
  * competitions too: series with sessions instead of teams and matches.
  */

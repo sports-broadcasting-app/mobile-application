@@ -269,7 +269,7 @@ Files changed, test/type-check/lint results, and whether the change needs a nati
 
 - `CompetitionRecord.season` / `CatalogEntry.season` / `CompetitionInfo.season`: `saveSnapshot` keeps the file's `season` in the `competitions` payload (JSON column, no `SCHEMA_VERSION` bump), `toCompetitionRecord` reads it back, `toCatalog` spreads it trimmed (`seasonOf`, nothing when blank). `StandingsScreen` shows `Temporada {season}` (`testID="standings-season"`, `meta`/`secondary`) under the competition name, so the all-zero Brasileirão 2027 table reads as a new season, not as broken data. Tests: `competitions.test.ts` ("keeps the season the file gives…"), `screens.test.tsx` ("says which season the table is"), `database.test.ts`. Checked on the Android emulator: "Brasileirão Série A / Temporada 2027".
 
-## Phases, knockouts and the state championships offer (PR pending)
+## Phases, knockouts and the state championships offer (2.2.0, PR #87)
 
 - Contract: `CompetitionPhase`, `KnockoutTie`, `TieSide`, `Match.phase`/`penalties`, `Standing.phase`, `CompetitionData.phases`/`offer` (`snapshot.ts`). Read leniently by `toPhase`/`toCompetitionRecord` (`guards.ts`). They arrive in `Snapshot.phased` (older builds ignore it); `withSeries` (`snapshotService.ts`) merges it into `competitions` with the series (test in `f1Data.test.ts`).
 - Channel links: `CBF TV` → youtube.com/@brasil, `FPF TV` → youtube.com/@federacaopr (`entities/broadcast/lib/broadcast.ts`).

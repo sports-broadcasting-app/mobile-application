@@ -16,7 +16,7 @@ export function assertValidSnapshot(snapshot: Snapshot): void {
         `${competition.name}: belongs in series, not competitions`,
       );
     }
-    // Builds before the 2.1 OTA would follow it by sport and mix its phases.
+    // Builds before 2.2 would follow it by sport and mix its phases.
     if (competition.phases) {
       throw new Error(
         `${competition.name}: belongs in phased, not competitions`,

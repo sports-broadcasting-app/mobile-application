@@ -145,7 +145,7 @@ export interface CompetitionRecord {
   rankings?: Ranking[] | undefined;
   /** "2027", "2026/27": saved from 2.1 on, missing in older rows. */
   season?: string | undefined;
-  /** Stages of a cup or state championship (2.1 OTA on). */
+  /** Stages of a cup or state championship (2.2 on). */
   phases?: CompetitionPhase[] | undefined;
   /** The group it is offered in ("Estaduais"): never followed by itself. */
   offer?: string | undefined;
