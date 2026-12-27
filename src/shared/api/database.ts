@@ -582,6 +582,37 @@ export async function getCompetitionMatches(
   );
 }
 
+/** The clubs of each of these competitions, by competition. */
+export async function getTeamsOf(
+  competitions: CompetitionSlug[],
+): Promise<Partial<Record<CompetitionSlug, Team[]>>> {
+  if (competitions.length === 0) return {};
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ competition: string; payload: string }>(
+    `SELECT competition, payload FROM teams
+      WHERE competition IN (${placeholders(competitions)})`,
+    competitions,
+  );
+  const byCompetition: Partial<Record<CompetitionSlug, Team[]>> = {};
+  for (const { competition, payload } of rows) {
+    const team = parseJson(payload);
+    if (!isTeam(team)) continue;
+    byCompetition[competition] = [...(byCompetition[competition] ?? []), team];
+  }
+  return byCompetition;
+}
+
+/** The competitions with phases (cups, state championships), in order. */
+export async function getPhasedCompetitions(): Promise<CompetitionSlug[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ slug: string }>(
+    `SELECT slug FROM competitions
+      WHERE json_extract(payload, '$.phases') IS NOT NULL
+      ORDER BY sortOrder ASC`,
+  );
+  return rows.map((row) => row.slug);
+}
+
 /** When a competition's games start: its first ever, its next one. */
 export interface CompetitionStarts {
   first: number;

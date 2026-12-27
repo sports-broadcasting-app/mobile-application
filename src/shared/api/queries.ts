@@ -11,12 +11,14 @@ import {
   getMatch,
   getMatchesBetween,
   getNextSessions,
+  getPhasedCompetitions,
   getPhases,
   getRankings,
   getSeasonActivity,
   getSessionsBetween,
   getStandings,
   getTeams,
+  getTeamsOf,
   getTransfers,
 } from './database';
 import { CompetitionSlug, Match, Team } from './snapshot';
@@ -167,6 +169,25 @@ export function useCompetitionStarts(
     ],
     queryFn: () => getCompetitionStarts(competitions, fromMs),
     enabled: competitions.length > 0,
+  });
+}
+
+/** The clubs of each of these competitions. */
+export function useTeamsOf(competitions: CompetitionSlug[]) {
+  const { dataVersion } = useSync();
+  return useQuery({
+    queryKey: ['teamsOf', competitions.join(','), dataVersion],
+    queryFn: () => getTeamsOf(competitions),
+    enabled: competitions.length > 0,
+  });
+}
+
+/** The competitions with phases (cups, state championships). */
+export function usePhasedCompetitions() {
+  const { dataVersion } = useSync();
+  return useQuery({
+    queryKey: ['phasedCompetitions', dataVersion],
+    queryFn: getPhasedCompetitions,
   });
 }
 

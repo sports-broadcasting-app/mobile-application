@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Icon } from '@/shared/ui/Icon';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '@/features/ads/ui/AdBanner';
 import { AppText } from '@/shared/ui/AppText';
@@ -20,7 +20,8 @@ import { useDayTransition } from '../model/useDayTransition';
 import { GrandPrixCard } from './GrandPrixCard';
 import { MatchCard } from './MatchCard';
 import { NewsCard } from '@/features/follow-competitions/ui/NewsCard';
-import { OfferCard } from '@/features/follow-competitions/ui/OfferCard';
+import { OfferScreen } from '@/features/follow-competitions/ui/OfferScreen';
+import { useOffer } from '@/features/follow-competitions/model/useOffer';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { EnterMotion } from '@/shared/ui/EnterMotion';
 import { SkeletonList } from '@/shared/ui/Skeleton';
@@ -37,11 +38,7 @@ import { useTheme } from '@/shared/theme/ThemeContext';
 import { useHomeDay } from '../model/useHomeDay';
 import { useHomeView } from '../model/useHomeView';
 import { buildAgenda } from '../lib/agenda';
-import {
-  useCompetitionStarts,
-  useNextSessions,
-  useTeamsById,
-} from '@/shared/api/queries';
+import { useNextSessions, useTeamsById } from '@/shared/api/queries';
 import { Match } from '@/shared/api/snapshot';
 import { getCompetition } from '@/shared/config/competitions';
 import {
@@ -124,10 +121,11 @@ export default function HomeScreen() {
   const [offer] = offers;
   // From the start of today: a stable query key all day long.
   const todayStart = getDayBounds(today).start;
-  const { data: offerStarts } = useCompetitionStarts(
-    offer?.competitions ?? [],
-    todayStart,
-  );
+  const offerData = useOffer(offer, todayStart);
+  // Over the Home only while it shows (not over a pushed game), and only
+  // once a launch when closed without an answer.
+  const isFocused = useIsFocused();
+  const [offerClosed, setOfferClosed] = useState(false);
   const { data: newSessions } = useNextSessions(
     todayStart,
     newCompetition ? [newCompetition] : [],
@@ -238,16 +236,6 @@ export default function HomeScreen() {
             onDismiss={() => answerNews(newCompetition, false)}
           />
         )}
-        {offer && (
-          <OfferCard
-            key={offer.name}
-            name={offer.name}
-            competitions={offer.competitions}
-            starts={offerStarts}
-            todayMs={todayStart}
-            onAnswer={(picked) => answerOffer(offer.competitions, picked)}
-          />
-        )}
 
         <Animated.View style={listMotion}>
           {loading && sections.length === 0 ? (
@@ -332,6 +320,15 @@ export default function HomeScreen() {
         }}
       />
       <CompetitionsSheet visible={editing} onClose={() => setEditing(false)} />
+      {offer && offerData && (
+        <OfferScreen
+          key={offer.name}
+          visible={isFocused && !offerClosed}
+          data={offerData}
+          onAnswer={(picked) => answerOffer(offer.competitions, picked)}
+          onClose={() => setOfferClosed(true)}
+        />
+      )}
     </SafeAreaView>
   );
 }

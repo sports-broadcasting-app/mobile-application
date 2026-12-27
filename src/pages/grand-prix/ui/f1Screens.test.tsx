@@ -21,6 +21,7 @@ const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  useIsFocused: () => true,
   useLocalSearchParams: jest.fn(),
   Stack: { Screen: () => null },
 }));
