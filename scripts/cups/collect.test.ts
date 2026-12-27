@@ -333,11 +333,14 @@ describe('addCupChannels', () => {
     expect(addCupChannels(matches, undefined)).toBe(matches);
   });
 
-  it('puts HBO Max on the first phase of the Paulistão', () => {
-    const paulista = CUPS.find((cup) => cup.slug === 'paulista');
-    expect(paulista?.allGamesOn).toMatchObject({
-      channels: ['HBO Max'],
-      phaseStart: 'primeira-fase',
-    });
+  it.each([
+    ['paulista', ['HBO Max'], 'primeira-fase'],
+    ['carioca', ['Premiere'], 'taca-guanabara'],
+    ['paranaense', ['FPF TV'], undefined],
+  ])('puts the 2027 every-game channels on the %s', (slug, channels, start) => {
+    const cup = CUPS.find((c) => c.slug === slug);
+    expect(cup?.allGamesOn?.channels).toEqual(channels);
+    expect(cup?.allGamesOn?.phaseStart).toBe(start);
+    expect(cup?.allGamesOn?.source).toMatch(/^https:\/\//);
   });
 });
