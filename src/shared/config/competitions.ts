@@ -21,7 +21,7 @@ export interface CompetitionInfo {
   season?: string | undefined;
   /**
    * The group it is offered in ("Estaduais"): never followed by itself, the
-   * Home asks once which of the group to follow (`OfferCard`).
+   * Home asks once which of the group to follow (`OfferScreen`).
    */
   offer?: string | undefined;
 }

@@ -3,7 +3,9 @@ import {
   deleteFavorite,
   getCompetitionMatches,
   getCompetitionStarts,
+  getPhasedCompetitions,
   getPhases,
+  getTeamsOf,
   getCompetitionRecords,
   getRankings,
   getFavorites,
@@ -362,6 +364,14 @@ describe('database', () => {
       });
       expect(starts['serie-a']?.next).toBeNull();
       expect(await getCompetitionStarts([], 0)).toEqual({});
+    });
+
+    it('lists the competitions with phases and the clubs of each', async () => {
+      expect(await getPhasedCompetitions()).toEqual(['carioca']);
+      const teams = await getTeamsOf(['carioca', 'serie-a']);
+      expect(teams.carioca).toHaveLength(8);
+      expect(teams['serie-a']?.map((team) => team.id)).toContain('262');
+      expect(await getTeamsOf([])).toEqual({});
     });
   });
 });

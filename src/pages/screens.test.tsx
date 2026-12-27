@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@/test/utils';
+import { act, fireEvent, render, screen, waitFor } from '@/test/utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Share } from 'react-native';
 import SettingsScreen from '@/pages/settings/ui/SettingsScreen';
@@ -14,6 +14,8 @@ import {
   getCompetitionMatches,
   getCompetitionStarts,
   getFavorites,
+  getPhasedCompetitions,
+  getTeamsOf,
   getMatch,
   getMatchesBetween,
   getPhases,
@@ -44,6 +46,7 @@ const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
+  useIsFocused: () => true,
   useLocalSearchParams: jest.fn(),
   Stack: { Screen: () => null },
 }));
@@ -70,6 +73,8 @@ jest.mock('@/shared/api/database', () => ({
   getPhases: jest.fn(async () => []),
   getCompetitionMatches: jest.fn(async () => []),
   getCompetitionStarts: jest.fn(async () => ({})),
+  getTeamsOf: jest.fn(async () => ({})),
+  getPhasedCompetitions: jest.fn(async () => []),
 }));
 
 function mockDayMatches(matches: Match[]) {
@@ -94,6 +99,9 @@ beforeEach(() => {
   (getPhases as jest.Mock).mockResolvedValue([]);
   (getCompetitionMatches as jest.Mock).mockResolvedValue([]);
   (getCompetitionStarts as jest.Mock).mockResolvedValue({});
+  (getTeamsOf as jest.Mock).mockResolvedValue({});
+  (getPhasedCompetitions as jest.Mock).mockResolvedValue([]);
+  (getStandings as jest.Mock).mockResolvedValue([]);
 });
 
 describe('HomeScreen', () => {
@@ -287,11 +295,11 @@ describe('HomeScreen', () => {
     expect(screen.queryByText('Superliga F')).toBeNull();
   });
 
-  it('offers the state championships once, nothing marked', async () => {
+  it('offers the state championships full screen, nothing marked', async () => {
     const cup = buildCupCompetition();
     setCompetitionCatalog([
       cup,
-      { ...cup, slug: 'paulista', name: 'Paulistão' },
+      { ...cup, slug: 'paulista', name: 'Paulistão', label: 'Paulista' },
     ]);
     (getCompetitionStarts as jest.Mock).mockResolvedValue({
       carioca: {
@@ -301,19 +309,79 @@ describe('HomeScreen', () => {
     });
     render(<HomeScreen />);
     expect(await screen.findByText('Os estaduais chegaram')).toBeTruthy();
-    expect(await screen.findByText('Começa qua, 13/01')).toBeTruthy();
-    expect(screen.getByTestId('offer-follow')).toBeDisabled();
+    expect(screen.getByText('Carioca e Paulista: você escolhe')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('offer-next'));
+
+    expect(screen.getByText('Quais estaduais você quer ver?')).toBeTruthy();
+    expect(screen.getByText('Começa qua, 13/01')).toBeTruthy();
+    expect(screen.getByText('Datas ainda não saíram')).toBeTruthy();
+    expect(screen.queryByTestId('offer-follow')).toBeNull();
 
     fireEvent.press(screen.getByTestId('offer-carioca'));
-    expect(screen.getByText('Acompanhar 1')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('offer-follow'));
+    fireEvent.press(screen.getByText('Acompanhar o Carioca'));
 
-    await waitFor(() => expect(screen.queryByTestId('offer-card')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByTestId('offer-screen')).toBeNull(),
+    );
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
       '@answered_offers',
       JSON.stringify(['carioca', 'paulista']),
     );
-    setCompetitionCatalog([]);
+    act(() => setCompetitionCatalog([]));
+  });
+
+  it("marks the favorite's state championship and shows the new cups", async () => {
+    const cup = buildCupCompetition();
+    setCompetitionCatalog([
+      cup,
+      { ...cup, slug: 'paulista', name: 'Paulistão', label: 'Paulista' },
+      { ...cup, slug: 'libertadores', name: 'Libertadores', offer: undefined },
+    ]);
+    (getFavorites as jest.Mock).mockResolvedValue({ 'serie-a': flamengo.id });
+    (getPhasedCompetitions as jest.Mock).mockResolvedValue([
+      'libertadores',
+      'carioca',
+      'paulista',
+    ]);
+    (getTeamsOf as jest.Mock).mockResolvedValue({
+      carioca: [flamengo, palmeiras],
+      paulista: [palmeiras],
+    });
+    (getStandings as jest.Mock).mockImplementation(async (slug: string) =>
+      slug === 'serie-a'
+        ? [palmeiras, flamengo].map((team, index) => ({
+            teamId: team.id,
+            position: index + 1,
+          }))
+        : [],
+    );
+    (getCompetitionStarts as jest.Mock).mockResolvedValue({
+      libertadores: {
+        first: Date.parse('2027-02-02T21:30:00-03:00'),
+        next: Date.parse('2027-02-02T21:30:00-03:00'),
+      },
+    });
+    render(<HomeScreen />);
+    expect(
+      await screen.findByText('O futebol com mata-mata chegou'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('offer-featured-libertadores')).toBeTruthy();
+    expect(screen.getByText('Começa ter, 02/02')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('offer-next'));
+
+    expect(screen.getByText('Seu time: Flamengo')).toBeTruthy();
+    expect(screen.getAllByTestId('team-circle-275')).toHaveLength(2);
+    expect(screen.getByTestId('offer-carioca')).toBeChecked();
+    expect(screen.getByTestId('offer-paulista')).not.toBeChecked();
+    fireEvent.press(screen.getByTestId('offer-follow'));
+
+    await waitFor(() =>
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        '@answered_offers',
+        JSON.stringify(['carioca', 'paulista']),
+      ),
+    );
+    act(() => setCompetitionCatalog([]));
   });
 
   it('shows only the day picked, even with few games', async () => {
