@@ -60,6 +60,15 @@ export const CUPS: Cup[] = [
     pageUrl: 'https://ge.globo.com/rj/futebol/campeonato-carioca/',
     format: 'multisport',
     offer: STATE_CHAMPIONSHIPS,
+    allGamesOn: {
+      // 2027: Premiere shows the 36 games of the Taça Guanabara (24 only
+      // there); the knockouts' channels were not announced. Check it each
+      // season (Globo holds the rights to 2028).
+      channels: ['Premiere'],
+      source:
+        'https://dgrj.com.br/esporte/onde-assistir-ao-carioca-2027-globo-sportv-premiere',
+      phaseStart: 'taca-guanabara',
+    },
   },
   {
     slug: 'paulista',
@@ -100,5 +109,12 @@ export const CUPS: Cup[] = [
     pageUrl: 'https://ge.globo.com/pr/futebol/campeonato-paranaense/',
     format: 'multisport',
     offer: STATE_CHAMPIONSHIPS,
+    allGamesOn: {
+      // 2027: the federation's YouTube channel (FPF TV, also in the YouTube
+      // matcher) shows every game of the 1ª Divisão; RIC one a round.
+      channels: ['FPF TV'],
+      source:
+        'https://www.orlandogonzalez.com.br/2026/12/fpf-tv-transmitira-todos-os-jogos-do.html',
+    },
   },
 ];
